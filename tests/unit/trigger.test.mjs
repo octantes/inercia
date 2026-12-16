@@ -178,3 +178,61 @@ test("an event's payload is plain data: the trigger's id and name, never its han
   assert.deepEqual(sent, [{ trigger: t.id, name: "door", entity: "player" }]);
   assert.deepEqual(JSON.parse(JSON.stringify(sent)), sent);
 });
+test("every exit of a tick fires before every enter, then stays, whatever order the triggers were made in", () => {
+  const sent = [];
+  const triggers = createTriggers({ scene: makeScene(), events: { emit: (type, p) => sent.push(type.slice(8) + " " + p.name) } });
+  const body = { position: [0, 0, 0] };
+
+  triggers.createTrigger({ name: "hall", position: [4, 0, 0], size: [2, 2, 2] });
+  triggers.createTrigger({ name: "kitchen", position: [0, 0, 0], size: [2, 2, 2] });
+  triggers.createTrigger({ name: "house", position: [2, 0, 0], size: [10, 2, 2] });
+  triggers.watch("player", body);
+  triggers.tick({}, {});
+
+  body.position = [4, 0, 0];
+
+  triggers.tick({}, {});
+
+  assert.deepEqual(sent, ["enter kitchen", "enter house", "exit kitchen", "enter hall", "stay house"]);
+});
+
+test("a hook, filter or emit that throws is reported and the tick goes on; a trigger removed mid-tick fires nothing more", () => {
+  const sent = [];
+  const triggers = createTriggers({ scene: makeScene(), events: { emit: (type, p) => { if (p.name === "loud") throw new Error("bus"); sent.push(p.name); } } });
+
+  let second;
+
+  triggers.createTrigger({ name: "first", position: [0, 0, 0], onEnter: () => { triggers.removeTrigger(second); throw new Error("hook"); } });
+  second = triggers.createTrigger({ name: "second", position: [0, 0, 0] });
+  triggers.createTrigger({ name: "picky", position: [0, 0, 0], filter: () => { throw new Error("filter"); } });
+  triggers.createTrigger({ name: "loud", position: [0, 0, 0] });
+  triggers.createTrigger({ name: "last", position: [0, 0, 0] });
+  triggers.watch("player", { position: [0, 0, 0] });
+  triggers.tick({}, {});
+
+  assert.deepEqual(sent, ["first", "last"]);
+  assert.equal(triggers.reports.filter((r) => r.code === "hook").length, 3);
+});
+
+test("bad shapes are refused, a body with no usable position is reported once, and a shared name is reported", () => {
+  const scene = makeScene();
+  scene.add(makeEntity("crate"));
+  const triggers = createTriggers({ scene });
+  const body = { position: [NaN, 0, 0] };
+
+  assert.throws(() => triggers.createTrigger({ radius: 0 }), TypeError);
+  assert.throws(() => triggers.createTrigger({ radius: Infinity }), TypeError);
+  assert.throws(() => triggers.createTrigger({ size: [1, 0, 1] }), TypeError);
+  triggers.createTrigger({ position: [0, 0, 0] });
+  triggers.watch("player", body);
+  triggers.tick({}, {});
+  triggers.tick({}, {});
+  assert.equal(triggers.reports.filter((r) => r.code === "body").length, 1);
+
+  body.position = [0, 0, 0];
+
+  triggers.tick({}, {});
+  assert.equal(triggers.stats().holding, 2, "the crate and the player");
+  triggers.watch("crate", { position: [9, 9, 9] });
+  assert.equal(triggers.reports.filter((r) => r.code === "body").length, 2);
+});
