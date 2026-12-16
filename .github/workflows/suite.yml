@@ -1,0 +1,35 @@
+# the suite is the build: every push and pull request to main runs the node tier and the browser tier
+name: suite
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# a newer push to the same ref cancels the older run
+concurrency:
+  group: suite-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # node 22: node:test, the built-in WebSocket the browser driver speaks the devtools protocol over
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # the browser tier finds chromium through CHROME_PATH; the runner ships google-chrome as a real binary
+      - name: locate chrome
+        run: echo "CHROME_PATH=$(command -v google-chrome || command -v google-chrome-stable)" >> "$GITHUB_ENV"
+
+      # zero dependencies: nothing to install
+      - name: node tier
+        run: npm test
+
+      - name: browser tier
+        run: npm run test:browser

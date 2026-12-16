@@ -1,0 +1,44 @@
+{
+  "name": "inercia",
+  "version": "1.0.0",
+  "description": "a native web game engine: factories with manifests, a deterministic loop, webgl2 with webgpu and 2d backends",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/octantes/inercia.git"
+  },
+  "homepage": "https://octantes.github.io/inercia",
+  "bugs": "https://github.com/octantes/inercia/issues",
+  "keywords": [
+    "game-engine",
+    "gamedev",
+    "webgl2",
+    "webgpu",
+    "web",
+    "es-modules",
+    "no-build",
+    "deterministic"
+  ],
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./serve": "./serve.mjs",
+    "./testing/driver.mjs": "./tests/chrome/driver.mjs",
+    "./testing/pngread.mjs": "./tests/chrome/pngread.mjs"
+  },
+  "files": [
+    "index.js",
+    "control",
+    "systems",
+    "services",
+    "serve.mjs",
+    "tests/chrome/driver.mjs",
+    "tests/chrome/pngread.mjs"
+  ],
+  "scripts": {
+    "serve": "node serve.mjs",
+    "test": "node --test",
+    "test:browser": "node --test --test-concurrency=1 \"tests/chrome/*.browser.mjs\""
+  }
+}

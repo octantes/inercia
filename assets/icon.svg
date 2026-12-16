@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+  <defs>
+    <linearGradient id="light" gradientUnits="userSpaceOnUse" x1="0" y1="600" x2="1200" y2="600">
+      <stop offset="0" stop-color="#986C98"/>
+      <stop offset="1" stop-color="#8BA8B7"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="1200" fill="#1A1C1C"/>
+  <path d="M1200 200H800V600L400 200L0 600V1000L400 600L800 1000H1200L800 600Z" fill="url(#light)"/>
+</svg>

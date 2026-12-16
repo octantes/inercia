@@ -1,0 +1,1713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>inercia ~ a native web game engine</title>
+<meta name="description" content="A native web game engine in plain JavaScript on WebGL2, WebGPU, Canvas 2D and Web Audio. Zero dependencies, no build step.">
+<link rel="canonical" href="https://octantes.github.io/inercia/">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="inercia">
+<meta property="og:url" content="https://octantes.github.io/inercia/">
+<meta property="og:title" content="inercia ~ The Web is a Games Platform">
+<meta property="og:description" content="A native web game engine in plain JavaScript: WebGL2, WebGPU, Canvas 2D. Zero dependencies, no build step.">
+<meta property="og:image" content="https://octantes.github.io/inercia/assets/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A glass pyramid splitting a ray of light, under the words The Web is a Games Platform">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{ "@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "inercia", "description": "A native web game engine in plain JavaScript.",
+  "codeRepository": "https://github.com/octantes/inercia", "programmingLanguage": "JavaScript", "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "url": "https://octantes.github.io/inercia/" }
+</script>
+<script>
+  document.documentElement.classList.add('booting'); setTimeout(() => document.documentElement.classList.remove('booting'), 3000);
+  if (location.hash === '#prism') document.documentElement.classList.add('prism-full');   // the scene alone, from the first paint
+</script>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/outfit.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/inconsolata.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  /* the three faces, served from here: variable fonts, latin only; their license is assets/fonts.txt */
+  @font-face { font-family: 'Outfit'; font-weight: 400 700; font-display: swap; src: url('assets/outfit.woff2') format('woff2'); }
+  @font-face { font-family: 'Space Grotesk'; font-weight: 500 700; font-display: swap; src: url('assets/grotesk.woff2') format('woff2'); }
+  @font-face { font-family: 'Inconsolata'; font-weight: 400 700; font-display: swap; src: url('assets/inconsolata.woff2') format('woff2'); }
+
+  :root {
+    --font-main:    'Outfit', sans-serif;
+    --font-grotesk: 'Space Grotesk', sans-serif;
+    --font-mono:    'Inconsolata', 'SF Mono', 'Consolas', monospace;
+    --font-mono-scav: 'SF Mono', 'Consolas', 'Menlo', 'DejaVu Sans Mono', monospace;
+
+    --lirio:             #986C98;
+    --lirio-a15:         #986C9825;
+    --lirio-a40:         #986C9865;
+    --cristal:           #8AB6BB;
+    --cristal-a15:       #8AB6BB25;
+    --cristal-a40:       #8AB6BB65;
+
+    --carbon-a15:        #1B1C1C25;
+    --humo:              #AAABAC;
+    --humo-a15:          #AAABAC25;
+
+    --background-sunk:   #1A1C1C;
+    --background-raised: #252727;
+    --background-grid:   rgba(255,255,255,0.06);
+    --text-base:         #AAABAC;
+    --text-dim:          #9A9B9C;
+    --border:            #3A3C3C;
+    --corner-low:        5px;
+    --corner-high:       8px;
+
+    --grad-accent: linear-gradient(120deg, var(--cristal), var(--lirio));
+
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; min-height: 100%; overflow: hidden; }
+  body {
+    background: var(--background-sunk);
+    color: var(--text-base);
+    font-family: var(--font-main);
+    position: relative;
+  }
+  @media (min-width: 761px) {
+    body { display: flex; align-items: center; justify-content: center; height: 100vh; }
+  }
+  ::selection { background-color: var(--lirio); color: var(--background-sunk); }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-thumb { background-color: var(--lirio); border-radius: 0; }
+  ::-webkit-scrollbar-track { background: transparent; border-radius: 0; }
+  @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--lirio) transparent; } }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0; pointer-events: none; z-index: 1;
+    background-image: radial-gradient(circle, var(--background-grid) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  body::after {
+    content: '';
+    position: fixed; inset: 0; pointer-events: none; z-index: 1;
+    background: radial-gradient(140% 140% at 50% 50%, transparent 55%, rgba(0,0,0,0.4) 100%);
+  }
+  .noise {
+    pointer-events: none;
+    background-image: url('assets/noise.webp');
+    opacity: .065;
+    image-rendering: pixelated;
+  }
+  .noise { position: fixed; inset: 0; z-index: 50; }   /* on the viewport: on phones the docs leave the body 0 tall, and it clips */
+  .bm-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+  .screen {
+    position: relative; z-index: 2;
+    width: 100%; min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 3.5vh 4vw 2.2vh;
+    transform-origin: center center;
+    opacity: 0;
+  }
+  .screen.ready { opacity: 1; transition: opacity .15s ease; }
+  @media (max-width: 760px), (max-height: 640px) {
+    .screen { min-height: 100vh; }
+  }
+
+  .showcase { flex: 1; width: 100%; min-height: 0; display: flex; flex-direction: column; gap: 2.6vh; }
+  /* the slot the pyramid is framed in, behind the page: an empty 16:9 room and the caption under it, centered in a fixed
+     height; the scene's camera measures the gap between the docs button and the caption */
+  .stage { flex: none; height: 450px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .stage .slot { width: 620px; aspect-ratio: 16 / 9; }
+  .caption {
+    width: 620px; margin: 0; padding: .8rem; text-align: center;
+    color: var(--humo); font-family: var(--font-mono); font-style: italic; font-size: 1rem; line-height: 1.4;
+  }
+
+  .word {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono-scav);
+    font-size: clamp(14px, 1.7vh, 18px);
+    letter-spacing: 3px;
+    font-weight: 700;
+  }
+  header { flex: none; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2.6vh; }
+  .word .s, .word .av { color: var(--cristal); }
+  .word .br { color: var(--lirio); }
+  h1 {
+    font-family: var(--font-grotesk);
+    font-size: clamp(24px, 3.68vh, 40px);
+    font-weight: 700;
+    letter-spacing: .2px;
+    line-height: 1.08;
+    margin: 0;
+    background: var(--grad-accent);
+    background-clip: text; -webkit-background-clip: text; color: transparent;
+  }
+  .sub {
+    font-family: var(--font-grotesk); font-size: clamp(15px, 1.95vh, 19px); font-weight: 500; font-style: italic; letter-spacing: .2px;
+    margin: -1.4vh 0 0; background: var(--grad-accent); background-clip: text; -webkit-background-clip: text; color: transparent;
+  }
+  .tag { color: var(--text-dim); font-size: clamp(15px, 1.9vh, 18px); max-width: 620px; margin: 0; line-height: 1.5; }
+  .tag-narrow { display: none; }
+  @media (max-width: 760px) {
+    .tag-wide { display: none; }
+    .tag-narrow { display: block; }
+  }
+
+  .meta-text { font-size: 1rem; letter-spacing: 1px; font-family: var(--font-mono); }
+  .links { margin: 0; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; }
+  .links .lseg { white-space: nowrap; }
+  .links .lbreak { flex: 0 0 100%; height: 0; }
+   .bm-shimmer-btn .bm-word {
+    background: linear-gradient(100deg, var(--cristal), var(--lirio), var(--cristal));
+    background-size: 300% 100%;
+    background-clip: text; -webkit-background-clip: text; color: transparent;
+    animation: bm-shimmer 10s linear infinite;
+  }
+  @keyframes bm-shimmer {
+    from { background-position: 0 0; }
+    to   { background-position: 300% 0; }
+  }
+  @keyframes bm-star-shimmer {
+    0%, 100% { color: var(--cristal); }
+    50%      { color: var(--lirio); }
+  }
+  .bm-shimmer-btn > svg { animation: bm-star-shimmer 10s ease-in-out infinite; }
+  .bm-shimmer-btn .bm-word { transform: translateY(-1px); }
+  .bm-shimmer-btn:hover { background: var(--cristal-a15); }
+  .lirio.bm-shimmer-btn:hover { background: var(--lirio-a15); }
+  @media (prefers-reduced-motion: reduce) {
+     .bm-shimmer-btn .bm-word, .bm-shimmer-btn > svg { animation: none; }
+  }
+  .links a { color: var(--text-dim); text-decoration: none; margin: 0 8px; transition: color .15s ease; }
+  .links a:hover { color: var(--cristal); }
+  .links span { color: var(--border); }
+
+  /* the scene as the page's backdrop: the canvas lies behind everything from the first paint, and the page lets a drag
+     through to it everywhere but on its links; #prism lifts it over the page */
+  #cover-triangle { position: fixed; inset: 0; z-index: 0; display: block; width: 100vw; height: 100vh; }
+  .screen { pointer-events: none; }
+  .screen a, .screen button, .screen input { pointer-events: auto; }
+  html.prism-full #cover-triangle { z-index: 5; }
+  html.prism-full .screen, html.prism-full .noise { visibility: hidden; }
+  /* where nothing can be drawn: a still of the scene in the canvas's place, its edges fading into the same black */
+  #cover-still { position: fixed; inset: 0; z-index: 0; background: #000; pointer-events: none; overflow: hidden; }
+  html.prism-full #cover-still { z-index: 5; }
+  #cover-still img {
+    position: absolute; mask-composite: intersect;
+    mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent), linear-gradient(transparent, #000 8%, #000 92%, transparent);
+  }
+
+  /* the palette glows over the scene as the light in it does: a tight bloom and a wide haze in each thing's own colors,
+     blurred copies of the text under it, so the gradients glow in their gradients */
+  .word span { text-shadow: 0 0 6px color-mix(in srgb, currentColor 70%, transparent), 0 0 24px color-mix(in srgb, currentColor 50%, transparent); }
+  h1, .sub, .screen .bm-shimmer-btn .bm-word { position: relative; z-index: 0; }
+  .bm-shimmer-btn .bm-word { display: inline-block; }
+  h1::before, h1::after, .sub::before, .sub::after, .screen .bm-shimmer-btn .bm-word::before, .screen .bm-shimmer-btn .bm-word::after {
+    content: attr(data-glow); position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: inherit; background-clip: text; -webkit-background-clip: text; color: transparent; animation: inherit;
+  }
+  h1::before, .sub::before, .screen .bm-shimmer-btn .bm-word::before { filter: blur(7px); opacity: .7; }
+  h1::after, .sub::after, .screen .bm-shimmer-btn .bm-word::after { filter: blur(30px); opacity: .6; transform: scale(1.04, 1.4); }
+  .screen .bm-shimmer-btn > svg { filter: drop-shadow(0 0 4px color-mix(in srgb, currentColor 60%, transparent)); }
+  .screen .bm-shimmer-btn { box-shadow: inset 0 0 0 1px var(--humo-a15), 0 0 2rem -0.3rem var(--lirio-a40); }
+  .screen .bm-shimmer-btn:hover { box-shadow: inset 0 0 0 1px var(--lirio-a40), 0 0 2.4rem 0 var(--lirio-a40); }
+  @media (max-width: 760px) {
+    .screen { padding-left: 2vw; padding-right: 2vw; }
+    .showcase { justify-content: center; }
+    .word { flex: none; }
+    .showcase > footer { flex: none; }
+    .stage { height: calc((100vw - 96px) * .5625 + 110px); }
+    .stage .slot, .caption { width: calc(100vw - 96px); }
+    footer { flex-wrap: wrap; align-content: center; }
+  }
+  @media (max-width: 760px) {
+    header { max-width: calc(100vw - 48px); align-self: center; }
+    h1 { font-size: min(calc(7.6vw - 1px), 3.68vh, 40px); }
+    .tag { font-size: min(calc(3.75vw - 2px), 1.9vh, 18px); white-space: nowrap; }
+  }
+  @media (min-width: 761px) and (max-width: 1100px) and (min-height: 1000px) {
+    .showcase { justify-content: center; }
+    .word { flex: none; }
+    .showcase > footer { flex: none; }
+  }
+  @media (max-width: 580px) {
+    .stage { height: calc((100vw - 96px) * .5625 + 62px); }
+  }
+
+  footer { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--text-dim); text-align: center; }
+  footer .fseg { white-space: nowrap; }
+  footer .fdash { margin-left: .35em; }
+  footer .fbreak { flex: 0 0 100%; height: 0; }
+  footer a { color: var(--text-dim); text-decoration: none; transition: color .15s ease; }
+  footer a:hover { color: var(--cristal); }
+
+  [hidden] { display: none !important; }
+  html.booting .screen,
+  html.booting .noise,
+  html.booting body::before, html.booting body::after { visibility: hidden; }
+  @keyframes surface-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes noise-in { from { opacity: 0; } to { opacity: .065; } }
+  html:not(.booting) .screen:not([hidden]) { animation: surface-in .15s ease both; }
+  html:not(.booting) .noise { animation: noise-in .15s ease both; }
+  .launch-wrap { flex: none; display: flex; justify-content: center; margin: 0; }
+  .btn {
+    appearance: none; border: 0; border-radius: var(--corner-low);
+    box-shadow: inset 0 0 0 1px var(--humo-a15);
+    background: var(--carbon-a15); color: var(--text-base); padding: .5rem .85rem;
+    font-family: var(--font-main); font-size: .9rem; cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap;
+  }
+  .btn:hover { box-shadow: inset 0 0 0 1px var(--cristal-a40); color: var(--cristal); }
+  .btn.lirio:hover { box-shadow: inset 0 0 0 1px var(--lirio-a40); color: var(--lirio); }
+  .btn:focus-visible {
+    outline: 2px solid var(--cristal); outline-offset: 2px;
+  }
+   .bm-shimmer-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* the docs view: scavenger's studio shell (topbar, rail, shelf), copied as it is */
+  .view { position: absolute; inset: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--background-sunk); overflow: hidden; }
+  .view[hidden] { display: none; }
+  .docs.view { position: fixed; z-index: 2; } /* on the viewport, above the showcase grid: on phones the body is 0 tall and clips */
+  /* the docs on the landing's ground: near black under the same dot grid, every surface a step above it */
+  .docs.view {
+    --background-sunk: #060707; --background-raised: #121313;
+    background: radial-gradient(circle, var(--background-grid) 1px, transparent 1px) 0 0 / 24px 24px, var(--background-sunk);
+  }
+  .docs.view .rail { background: transparent; }                         /* the rail on the ground too: its glassy tabs need no panel */
+  a.doc-sig { text-decoration: none; }
+  a.doc-sig:hover { color: var(--cristal); text-decoration: underline; }
+  .topbar {
+    flex: none; min-height: 62px; display: flex; align-items: center; gap: 14px;
+    padding: 10px 18px; box-shadow: inset 0 -1px 0 var(--humo-a15);
+    background: var(--background-raised);
+  }
+  .brand {
+    display: inline-flex; align-items: center; justify-content: center;
+    height: 34px; padding: 0 .6rem; border: 0; border-radius: var(--corner-low);
+    background: transparent; box-shadow: none; text-decoration: none;
+    font-family: var(--font-mono-scav); font-size: clamp(14px, 1.7vh, 18px);
+    font-weight: 700; letter-spacing: 3px; color: var(--cristal); white-space: nowrap;
+    transition: background-color .15s ease;
+  }
+  .brand:hover { background: var(--humo-a15); }
+  .brand-mark { display: inline-block; transform: translate(2px, 1px); }
+  .brand .br { color: var(--lirio); }
+  .topbar .spacer { flex: 1; }
+  .tab {
+    appearance: none; border: 0; border-radius: var(--corner-low);
+    box-shadow: inset 0 0 0 1px var(--humo-a15);
+    background: var(--carbon-a15); color: var(--text-base); padding: .5rem .85rem;
+    font-family: var(--font-main); font-size: .9rem; cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap;
+  }
+  .tab:hover { box-shadow: inset 0 0 0 1px var(--cristal-a40); color: var(--cristal); }
+  .tab.active { box-shadow: inset 0 0 0 1px var(--cristal-a40); background: var(--cristal-a15); color: var(--cristal); }
+  .field {
+    border: 0; border-radius: var(--corner-low);
+    box-shadow: inset 0 0 0 1px var(--humo-a15);
+    background: var(--background-sunk); color: var(--text-base);
+    padding: .5rem .7rem; font-family: var(--font-main); font-size: .9rem;
+  }
+  .field:focus { outline: none; box-shadow: inset 0 0 0 1px var(--cristal-a40); }
+  .studio-body { flex: 1; display: flex; min-height: 0; }
+  .rail {
+    flex: none; width: 220px; padding: 18px 14px; box-shadow: inset -1px 0 0 var(--humo-a15);
+    display: flex; flex-direction: column; gap: 8px; background: var(--background-raised); overflow-y: auto;
+  }
+  .rail h4 { margin: 10px 0 4px; font: 700 .72rem var(--font-mono); letter-spacing: 1.4px; color: var(--text-dim); text-transform: uppercase; }
+  .rail .tab { width: 100%; justify-content: space-between; }
+  .rail .count { font-family: var(--font-mono); color: var(--text-dim); }
+  .rail .field { width: 100%; }
+  .rail-list { display: flex; flex-direction: column; gap: 8px; }
+  .rail-arrow { display: none; }
+  .shelf { flex: 1; min-width: 0; overflow-y: auto; padding: 22px; }
+  .shelf-head { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+  .shelf-head h2 {
+    margin: 0; min-height: 34px; line-height: 1.2; display: flex; align-items: center;
+    font-family: var(--font-grotesk); font-size: 1.5rem; color: var(--cristal);
+  }
+  .shelf-head .spacer { flex: 1; }
+  .empty {
+    min-height: 320px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; text-align: center; border: 1px dashed var(--humo-a15); border-radius: var(--corner-high);
+    color: var(--text-dim); font-family: var(--font-mono); line-height: 1.6;
+  }
+  .empty strong { color: var(--cristal); font-family: var(--font-grotesk); font-size: 1.3rem; }
+
+  /* the reference itself: one section per file, each part apart so it can be tuned on its own */
+  .doc-lead { margin: -8px 0 22px; color: var(--text-dim); font-family: var(--font-mono); line-height: 1.6; }
+  .doc-explainer { margin: 0 0 26px; color: var(--text-base); line-height: 1.7; }
+  .doc-explainer[hidden] { display: none; }
+  .doc-lead:has(+ .doc-explainer:not([hidden])) { margin-bottom: 12px; }   /* the explainer follows on from the lead */
+  .doc-explainer p { margin: 0; }
+  .doc-explainer code { font-family: var(--font-mono); font-size: 1em; color: var(--cristal); }
+  .doc-files { display: flex; flex-direction: column; gap: 22px; }
+  .doc-files.cols { flex-direction: row; align-items: flex-start; }      /* a domain's cards in two columns that stack apart */
+  .doc-files .col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
+  .doc-file {
+    padding: 18px 20px; border-radius: var(--corner-high); background: var(--background-raised);
+    box-shadow: inset 0 0 0 1px var(--humo-a15); scroll-margin-top: 16px;
+  }
+  .doc-file:target { box-shadow: inset 0 0 0 1px var(--cristal-a40); }
+  /* one key column for the whole file, so options, methods and every other list line up their descriptions */
+  .doc-file { display: grid; grid-template-columns: fit-content(45%) 1fr; column-gap: 18px; align-content: start; }
+  .doc-file > *, .doc-part > * { grid-column: 1 / -1; min-width: 0; }
+  .doc-part:has(> .doc-rows) { display: grid; grid-template-columns: subgrid; }
+  .doc-file > .doc-rows, .doc-part > .doc-rows { grid-template-columns: subgrid; }
+  .doc-version { margin: 0 0 6px; font: .85rem var(--font-mono); color: var(--lirio); }
+  .doc-page .doc-code { margin: 0 0 10px; }
+  .doc-page > .doc-part:last-child > p:last-child { margin-bottom: 0; }
+  .doc-page > :first-child { margin-top: 0; }
+  .doc-page .doc-part > :last-child { margin-bottom: 0; }                  /* between sections only the section's own gap */
+  .doc-page > p:first-child { margin-bottom: 0; }
+  .doc-code .hl-kw { color: var(--lirio); }
+  .doc-code .hl-str { color: var(--cristal); }
+  .doc-code .hl-num { color: var(--humo); }
+  .doc-code .hl-tag { color: var(--lirio); }
+  .doc-code .hl-attr { color: var(--text-dim); }                               /* the card starts on its padding too */    /* the card ends on its padding */
+  .doc-page p { margin: 0 0 10px; color: var(--text-base); line-height: 1.65; }
+  .doc-page code { font-family: var(--font-mono); font-size: 1em; color: var(--cristal); }
+  .icon { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1; shape-rendering: crispEdges; }
+  .topbar.compact .tab .label { display: none; }                         /* only when the labels do not fit: the icons alone */
+  .topbar.compact .tab { width: 36px; height: 36px; padding: 0; justify-content: center; }
+  .topbar .bm-shimmer-btn .icon { width: 14px; height: 14px; stroke-width: 1; }   /* the shimmer's colour, the icon's own size */
+  .icon.slant { shape-rendering: geometricPrecision; }                    /* diagonals drawn smooth, the rest crisp */
+  a.doc-call { text-decoration: none; }
+  a.doc-call:hover .doc-sig { text-decoration: underline; }
+  .doc-line { display: inline-flex; vertical-align: -2px; margin-left: 4px; color: var(--text-dim); opacity: .55; }
+  .doc-line:hover { color: var(--cristal); opacity: 1; }
+  .doc-rows .hit { background: var(--cristal-a15); box-shadow: 0 0 0 4px var(--cristal-a15); border-radius: 1px; }
+  .doc-file-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+  .doc-file-head h3 { margin: 0; font-family: var(--font-grotesk); font-size: 1.25rem; color: var(--cristal); }
+  .doc-file-head .doc-path, .doc-file-head .doc-tier { font: .85rem var(--font-mono); color: var(--text-dim); }
+  .doc-file-head .doc-path { margin-left: auto; }
+  .doc-file-head .doc-tier { color: var(--lirio); }
+  .doc-about { margin: 10px 0 14px; padding: 0; list-style: none; color: var(--text-base); line-height: 1.5; }   /* what it is, what it owns */
+  .doc-about li { position: relative; padding-left: 1rem; }
+  .doc-about li::before { content: '-'; position: absolute; left: .1rem; color: var(--text-dim); font-size: .85em; }
+  .doc-about li + li { margin-top: 2px; }
+  .doc-about li, .doc-lead, .doc-explainer, .doc-page p, .doc-rows .v, .doc-list li { text-wrap: pretty; }   /* no last line of one word */
+  .doc-part { margin-top: 16px; }
+  .doc-fold:not(.open) > :not(h4) { display: none; }
+  .doc-fold:not(.open) h4 { margin-bottom: 0; }
+  button.fold {
+    appearance: none; border: 0; padding: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit;
+    color: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  }
+  button.fold::before {                                                     /* a small chevron, turned down when open */
+    content: ''; width: 5px; height: 5px; margin: 0 2px 2px 1px; border: solid var(--text-dim); border-width: 0 1px 1px 0;
+    transform: rotate(-45deg); transition: transform .15s ease;
+  }
+  .doc-fold.open button.fold::before { transform: rotate(45deg); margin-bottom: 4px; }
+  button.fold:hover { color: var(--cristal); }
+  button.fold .count { color: var(--lirio); letter-spacing: 0; }
+  .doc-file-head h3 a { color: inherit; text-decoration: none; }
+  .doc-file-head h3 a:hover { text-decoration: underline; }
+  .doc-part h4 { margin: 0 0 8px; font: 700 .72rem var(--font-mono); letter-spacing: 1.4px; color: var(--text-dim); text-transform: uppercase; }
+  .doc-code {
+    margin: 0; padding: 10px 12px; border-radius: var(--corner-low); background: var(--background-sunk);
+    font: .9rem/1.55 var(--font-mono); color: var(--humo); white-space: pre-wrap; word-break: break-word;
+  }
+  .doc-rows { display: grid; grid-template-columns: minmax(140px, max-content) 1fr; gap: 6px 18px; font-size: .92rem; line-height: 1.45; }
+  .doc-rows .k { font-family: var(--font-mono); color: var(--cristal); word-break: break-word; }
+  .doc-rows .v { color: var(--text-base); }
+  .doc-rows .meta { font-family: var(--font-mono); color: var(--text-dim); font-size: .85rem; }
+  .doc-sig { font-family: var(--font-mono); color: var(--cristal); word-break: break-word; }
+  .doc-sig .params { color: var(--text-dim); }
+  .doc-sig .ret { color: var(--lirio); }
+  .doc-list { margin: 0; padding-left: 1.1rem; color: var(--text-base); font-size: .92rem; line-height: 1.55; }
+  .doc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .doc-chip {
+    padding: 2px 8px; border-radius: var(--corner-low); background: var(--background-sunk);
+    font: .85rem var(--font-mono); color: var(--humo); text-decoration: none;
+  }
+  a.doc-chip:hover { color: var(--cristal); }
+
+  /* the graph: what a factory takes on the left, the factory in the middle, what it gives on the right */
+  .doc-graph { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0; margin: 4px 0 2px; }
+  .doc-graph .side { display: flex; flex-direction: column; gap: 6px; }
+  .doc-graph .side.in { align-items: flex-end; }
+  .doc-graph .side.out { align-items: flex-start; }
+  .doc-graph .node-box {
+    padding: 4px 10px; border-radius: var(--corner-low); background: var(--background-sunk);
+    box-shadow: inset 0 0 0 1px var(--humo-a15); font: .85rem var(--font-mono); color: var(--text-base); text-decoration: none;
+  }
+  .doc-graph a.node-box:hover { color: var(--cristal); box-shadow: inset 0 0 0 1px var(--cristal-a40); }
+  .doc-graph .node-box .kind { color: var(--text-dim); }
+  .doc-graph .core {
+    margin: 0 18px; padding: 10px 16px; border-radius: var(--corner-high); position: relative;
+    box-shadow: inset 0 0 0 1px var(--cristal-a40); background: var(--cristal-a15);
+    font: 700 .95rem var(--font-mono); color: var(--cristal);
+  }
+  .doc-graph .core::before, .doc-graph .core::after { content: ""; position: absolute; top: 50%; width: 18px; height: 1px; background: var(--humo-a15); }
+  .doc-graph .core::before { right: 100%; }
+  .doc-graph .core::after { left: 100%; }
+
+  @media (max-width: 760px) {
+    .studio-body { flex-direction: column; }
+    .rail {
+      order: 2; width: 100%; flex: none; overflow-x: auto; overflow-y: visible;
+      flex-direction: row; gap: 6px; padding: 8px 10px;
+      box-shadow: inset 0 1px 0 var(--humo-a15);
+    }
+    .rail h4 { display: none; }
+    .rail .tab { width: auto; flex: none; }
+    .rail-list { flex: 1; min-width: 0; flex-direction: row; gap: 6px; overflow: hidden; }
+    .rail-list .tab { flex: 1 1 0; min-width: 0; justify-content: center; gap: .5rem; }
+    .topbar { gap: 8px; padding: 10px 12px; }                              /* room for the labels on a phone */
+    .brand { padding: 0 .3rem; }
+    .rail .rail-arrow { display: inline-flex; flex: none; width: 36px; height: 36px; padding: 0; justify-content: center; }
+    .rail-list .tab { height: 36px; padding: 0 .4rem; }
+    .rail-list .count { display: none; }                                   /* the bar keeps to names */
+    .rail .rail-arrow:disabled { opacity: .35; cursor: default; }
+    .rail { flex-wrap: wrap; }
+    .rail .field { width: 100%; flex: 1 1 100%; }               /* search on its own row, the tabs paged under it */
+    .shelf { order: 1; padding: 24px 14px 14px; }
+    .doc-file { grid-template-columns: 1fr; }
+    .doc-rows { grid-template-columns: 1fr; gap: 2px 0; }
+    .doc-rows .v { margin-bottom: 8px; }
+    .doc-graph { grid-template-columns: 1fr; justify-items: center; gap: 10px; }
+    .doc-graph .side.in, .doc-graph .side.out { align-items: center; flex-direction: row; flex-wrap: wrap; justify-content: center; }
+    .doc-graph .core { margin: 0; }
+    .doc-graph .core::before, .doc-graph .core::after { display: none; }
+  }
+</style>
+</head>
+<body>
+<svg class="bm-sprite" aria-hidden="true">
+  <!-- icons on a square 14 grid, shown at that size: 1px lines on half pixels, no fill -->
+  <symbol id="icon-code" viewBox="0 0 14 14"><path d="M5 3.5L1.5 7 5 10.5M9 3.5l3.5 3.5L9 10.5"/></symbol>
+  <symbol id="icon-repo" viewBox="0 0 14 14"><path d="M2.5 2.5h9v9h-9zM2.5 5.5h9"/></symbol>
+  <symbol id="icon-source" viewBox="0 0 14 14"><path d="M6.5 2.5h-4v9h9v-4M8.5 2.5h3v3M11.5 2.5l-5 5"/></symbol>
+  <symbol id="icon-left" viewBox="0 0 14 14"><path d="M8.5 3.5L5 7l3.5 3.5"/></symbol>
+  <symbol id="icon-right" viewBox="0 0 14 14"><path d="M5.5 3.5L9 7l-3.5 3.5"/></symbol>
+  <symbol id="bm-star" viewBox="0 0 24 24"><path d="M12 3.2l2.72 5.51 6.08.89-4.4 4.29 1.04 6.06L12 17.22l-5.44 2.86 1.04-6.06-4.4-4.29 6.08-.89L12 3.2Z"/></symbol>
+</svg>
+<canvas id="cover-triangle" aria-label="a glass pyramid refracting a ray of light, drawn by the engine; drag to turn it"></canvas>
+<div class="noise" aria-hidden="true"></div>
+<div class="screen">
+
+  <div class="showcase">
+  <div class="word"><span class="s">inercia</span><span class="br">&lt;</span><span class="av">engine</span><span class="br">&gt;</span></div>
+  <header>
+    <h1>The Web is a Games Platform</h1>
+    <p class="sub">inercia just hands it to you</p>
+    <p class="tag tag-wide">every piece is a factory, one shape for everything<br>
+    time on a fixed step, and everything inspectable</p>
+    <p class="tag tag-narrow">every piece is a factory, one shape for everything<br>
+    time on a fixed step, and everything inspectable</p>
+    <div class="links meta-text">
+      <span class="lseg"><a href="https://github.com/octantes/inercia">github</a></span><span class="lbreak"
+        hidden></span><span class="lseg"><span class="ldot">·</span><a href="https://github.com/octantes/inercia#readme">readme</a></span><span class="lbreak"
+        hidden></span><span class="lseg"><span class="ldot">·</span><a href="https://www.npmjs.com/package/inercia">npm</a></span>
+    </div>
+  </header>
+
+  <div class="launch-wrap">
+    <a class="btn lirio bm-shimmer-btn" id="launch-docs" href="#docs"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#bm-star"/></svg><span
+      class="bm-word">open the docs</span></a>
+  </div>
+
+  <div class="stage">
+    <div class="slot"></div>
+    <p class="caption">npm install inercia - WebGL2, WebGPU, Canvas2D</p>
+  </div>
+
+  <footer class="meta-text">
+    <span class="fseg">zero dependencies</span> <span class="fbreak"
+      hidden></span><span class="fseg"><span class="fdash">- </span>no build step</span> <span class="fbreak"
+      hidden></span><span class="fseg"><span class="fdash">- </span>vanilla javascript</span> <span class="fbreak"
+      hidden></span><span class="fseg"><span class="fdash">- </span><a href="https://github.com/octantes/inercia/blob/main/LICENSE">Apache-2.0</a></span>
+  </footer>
+  </div>
+
+</div>
+
+<div class="view docs" id="docs-view" hidden>
+  <div class="topbar">
+    <a class="brand" href="#" title="back to the showcase"><span class="brand-mark">inercia<span class="br">&lt;</span>engine<span class="br">&gt;</span></span></a>
+    <div class="spacer"></div>
+    <a class="tab bm-shimmer-btn" href="https://github.com/octantes/inercia" aria-label="github" title="github">
+      <svg class="icon slant" viewBox="0 0 14 14" aria-hidden="true"><use href="#icon-code"/></svg><span class="label bm-word">github</span></a>
+    <a class="tab" href="https://www.npmjs.com/package/inercia" aria-label="npm" title="npm">
+      <svg class="icon" viewBox="0 0 14 14" aria-hidden="true"><use href="#icon-repo"/></svg><span class="label">npm</span></a>
+  </div>
+  <div class="studio-body">
+    <aside class="rail" id="docs-rail">
+      <input class="field" id="docs-search" type="search" placeholder="Find a method" aria-label="find a method, option or file">
+      <button class="tab rail-arrow" data-step="-1" aria-label="earlier tabs">
+        <svg class="icon slant" viewBox="0 0 14 14" aria-hidden="true"><use href="#icon-left"/></svg></button>
+      <div class="rail-list" id="docs-list">
+        <a class="tab" data-domain="overview" href="#docs/overview">overview</a>
+        <a class="tab" data-domain="setup" href="#docs/setup">setup</a>
+        <h4>domains</h4>
+      </div>
+      <button class="tab rail-arrow" data-step="1" aria-label="later tabs">
+        <svg class="icon slant" viewBox="0 0 14 14" aria-hidden="true"><use href="#icon-right"/></svg></button>
+    </aside>
+    <main class="shelf" id="docs-shelf">
+      <div class="shelf-head"><h2 id="docs-title">docs</h2><div class="spacer"></div></div>
+      <p class="doc-lead" id="docs-lead"></p>
+      <div class="doc-explainer" id="docs-explainer" hidden></div>
+      <div class="doc-files" id="docs-files"></div>
+    </main>
+  </div>
+</div>
+
+<!-- one explainer per domain: how its pieces fit together; a slot left empty stays hidden -->
+<template id="docs-overview">
+  <p class="doc-version">Version <span data-version></span> · Apache-2.0 · Zero dependencies</p>
+  <div class="doc-part">
+    <h4>what these docs hold</h4>
+    <p>The whole engine, file by file: <span data-count="files"></span> files in <span data-count="domains"></span> domains, from the clock that keeps time
+      to the tools that debug it. Each file opens with what it is and what it owns, then whichever of these it has:</p>
+    <div class="doc-rows">
+      <div class="k">graph</div><div class="v">What a factory takes and hands back: the APIs it needs, each a link, its hooks and values, its methods, handles
+        and events.</div>
+      <div class="k">contract</div><div class="v">The factory and every method it returns, in one line.</div>
+      <div class="k">options</div><div class="v">Each option with its kind, type, default and range.</div>
+      <div class="k">methods</div><div class="v">Every method, its parameters and what it returns.</div>
+      <div class="k">values</div><div class="v">What a factory hands back that is not a method.</div>
+      <div class="k">functions</div><div class="v">What a file exports outside a factory.</div>
+      <div class="k">events</div><div class="v">What it emits for others to hear.</div>
+      <div class="k">reports</div><div class="v">The failures it survives and reports instead of swallowing.</div>
+      <div class="k">invariants</div><div class="v">What always holds, as the file states it.</div>
+      <div class="k">notes</div><div class="v">Anything else the file explains, like the order of the clock's tick.</div>
+    </div>
+  </div>
+  <div class="doc-part">
+    <h4>where they come from</h4>
+    <p>Nothing here is written apart from the engine. Every file's header says what it is, what it owns, its contract and its invariants, and every
+      factory declares its options and methods in a manifest. The docs generator, <code>tests/unit/docgen.mjs</code>, reads both into
+      <code>docs.json</code>, and a test fails while the two disagree, so the docs never fall behind the code.</p>
+  </div>
+  <div class="doc-part">
+    <h4>one shape</h4>
+    <p>Every piece is a factory: <code>createX(options)</code> hands back an object of methods. All <span data-count="factories"></span> of them tell how
+      they are doing with <code>stats()</code> and let go of everything with <code>dispose()</code>, so reading one teaches the rest.</p>
+  </div>
+  <div class="doc-part">
+    <h4>finding your way</h4>
+    <p>Pick a domain on the left, or find any method, option or file by name. The boxes in a factory's graph link to the factories it takes. Every file
+      and every method has its own address, like <code>#docs/systems/camera/lookAt</code>, to share or come back to.</p>
+  </div>
+</template>
+<template id="docs-setup">
+  <p>The engine ships as plain ES modules, the same files you read in its source. Three steps put it on a page; the rest, folded below, cover rendering
+    and testing it, and two ways around npm.</p>
+  <div class="doc-part">
+    <h4>install it</h4>
+    <pre class="doc-code">npm install inercia</pre>
+    <p>That's it: you are working with the inercia engine. It has no dependencies, so nothing else comes with it. The steps below put it on a page.</p>
+  </div>
+  <div class="doc-part">
+    <h4>map it</h4>
+    <p>There is no build step, so the browser loads the engine's files as they are. An import map tells it where <code>"inercia"</code> lives, before any
+      module that imports it:</p>
+    <pre class="doc-code">&lt;script type="importmap"&gt;
+  { "imports": { "inercia": "/inercia/index.js" } }
+&lt;/script&gt;</pre>
+    <p>Every factory and function comes from that one entry, as in <code>import { ... } from "inercia"</code>. With a bundler there is no map to write:
+      it finds <code>"inercia"</code> in <code>node_modules</code> on its own.</p>
+  </div>
+  <div class="doc-part">
+    <h4>serve it</h4>
+    <p>Modules do not load from <code>file://</code>, so the page needs a server, and any static one works. The engine ships its own, built on Node alone,
+      which mounts the engine at the URL the import map names:</p>
+    <pre class="doc-code">import { startServer } from "inercia/serve";
+
+await startServer({ root: ".", port: 8000, mounts: { inercia: "node_modules/inercia" } });</pre>
+    <p>It sends the cross-origin isolation headers by default, and never serves anything outside its root and mounts.</p>
+  </div>
+  <div class="doc-part doc-fold">
+    <h4><button class="fold" type="button" aria-expanded="false">render it</button></h4>
+    <p>The renderer boots through <code>createRendererFor</code>: the backend you prefer first, then WebGL2, the baseline, then Canvas 2D when
+      <code>fallback</code> is set, which keeps the API running where neither exists, though nothing is drawn. What it settled on, and why, comes back with
+      the renderer.</p>
+  </div>
+  <div class="doc-part doc-fold">
+    <h4><button class="fold" type="button" aria-expanded="false">test it</button></h4>
+    <p>The package also hands over the headless Chromium driver the engine's own browser tests run on, <code>inercia/testing/driver.mjs</code>, and a PNG
+      reader for its screenshots, <code>inercia/testing/pngread.mjs</code>.</p>
+  </div>
+  <div class="doc-part doc-fold">
+    <h4><button class="fold" type="button" aria-expanded="false">or copy it</button></h4>
+    <p>Without npm, copy <code>index.js</code> and the <code>control</code>, <code>services</code> and <code>systems</code> folders into an
+      <code>inercia</code> folder beside your page; the import map above already points there. To serve it with the engine's own server, copy
+      <code>serve.mjs</code> in as well, and the folder needs no mount:</p>
+    <pre class="doc-code">import { startServer } from "./inercia/serve.mjs";
+
+await startServer({ root: ".", port: 8000 });</pre>
+    <p>Any other static server works the same way.</p>
+  </div>
+  <div class="doc-part doc-fold">
+    <h4><button class="fold" type="button" aria-expanded="false">or link it</button></h4>
+    <p>With no install and no copy: jsDelivr and unpkg serve every package on npm, so the import map can point at their copy, and the engine's own imports
+      follow it there:</p>
+    <pre class="doc-code">&lt;script type="importmap"&gt;
+  { "imports": { "inercia": "https://cdn.jsdelivr.net/npm/inercia@<span data-version></span>/index.js" } }
+&lt;/script&gt;</pre>
+    <p>Pin the version, as here, so the page never changes under you.</p>
+  </div>
+</template>
+<template data-explainer="control">
+  <p>The clock keeps time in fixed steps and the kernel decides what runs when. The orchestrator, <code>orchstr</code>, wires the two together with the
+    world and one seeded random stream, so a game usually creates only an orchestrator. Every other file follows the shape <code>factory</code> defines,
+    and <code>monitor</code> is where all of them can be inspected: their stats, their reports, their toggles.</p>
+</template>
+<template data-explainer="systems">
+  <p>Each of these registers with the kernel and runs in a phase. Input comes first, where <code>input</code> collects raw events and
+    <code>actions</code> turns them into what they mean; then update, where the scene, camera, physics and the rest advance one fixed step; then render,
+    where <code>profilr</code> samples what happened. What a system needs from another it takes as a capability, and the graph of each file shows
+    which.</p>
+</template>
+<template data-explainer="maths">
+  <p>Functions over plain arrays: 3D vectors, quaternions and column-major 4x4 matrices, holding no state of their own. The six planes culling is done
+    against come from <code>frustum</code>, which reads them out of a view-projection matrix.</p>
+</template>
+<template data-explainer="render">
+  <p>The renderer, <code>render</code>, boots through <code>startup</code> on the best backend it can get. It is a thin adapter, and what gets drawn
+    stays the game's. Everything else draws through it: <code>sprites</code>, <code>labels</code> and <code>lnbatch</code> gather many small things into
+    few draws, <code>postfx</code> runs passes over the finished frame, <code>atlas</code> packs images into one texture, and <code>compute</code> runs
+    data-parallel work as a WebGPU shader or a CPU loop.</p>
+</template>
+<template data-explainer="bcknds">
+  <p>The three backends the renderer stands on: <code>webgl2</code>, the primary one, <code>webgpu</code>, which holds uploads until its device is
+    ready, and <code>canvas</code>, which keeps every handle valid but draws no geometry. Their shaders live in <code>glslsrc</code> and
+    <code>wgslsrc</code>, and the defaults they share in <code>common</code>. None of them is imported directly: the renderer picks one at boot.</p>
+</template>
+<template data-explainer="physcs">
+  <p>The collision service, <code>collidr</code>, answers the spatial questions (rays, boxes, spheres, swept moves and line of sight) against scene
+    boxes and static triangle meshes. A tree, <code>bvhtree</code>, keeps those meshes quick to search, and <code>trimath</code> holds the
+    single-triangle math under both. The physics system builds its contacts on the collision service.</p>
+</template>
+<template data-explainer="world">
+  <p>How a level gets from data to the screen: <code>layout</code> checks and compiles an authored floor plan, <code>surface</code> turns it into
+    meshes, and <code>levels</code> turns floor plans and glTF files into entities, meshes and colliders. Around them, <code>assets</code> and
+    <code>gltfldr</code> load what a level needs, <code>scenldr</code> unloads it cleanly, <code>procmtn</code> drives idle and gait motion, and
+    <code>verbs</code> is a grammar of actions the player composes.</p>
+</template>
+<template data-explainer="audio">
+  <p>Sound comes from <code>audio</code>, which wraps Web Audio with emitters placed in 3D that can follow entities. Music sits above it in
+    <code>audiodr</code>, which crossfades tracks, holds the beat and remembers the volume.</p>
+</template>
+<template data-explainer="screen">
+  <p>The layers over the world: <code>hudview</code> draws text and shapes on its own 2D canvas, <code>domui</code> hosts plain DOM elements,
+    <code>mapview</code> draws the level from above, and <code>panels</code> decides which menus and dialogs are open and which of them owns the
+    input.</p>
+</template>
+<template data-explainer="state">
+  <p>Signals travel between systems through <code>events</code>, and <code>store</code> holds the game's flags, counters and values, telling its
+    listeners when they change. Data that lasts goes through <code>storage</code>, namespaced, on one of three backends (<code>local</code>,
+    <code>indexdb</code> or <code>memory</code>), and <code>slots</code> builds versioned saves on top of it, with migration, validation and rollback.</p>
+</template>
+<template data-explainer="webapi">
+  <p>What makes a game a web page: <code>lifecyc</code> follows visibility, focus and the network, <code>offline</code> and <code>swcache</code> let it
+    install and open with no connection, <code>urlstat</code> keeps a view in the link, <code>brdcast</code> lets the tabs of one game talk and agree on a
+    leader, and <code>dropzn</code> takes files dropped or pasted onto the page.</p>
+</template>
+<template data-explainer="devtls">
+  <p>Tools for looking into a running game: <code>dbgdraw</code> draws wireframe boxes, spheres, rays and grids, <code>capture</code> renders from any
+    camera and can record it, and <code>replay</code> records input and camera over time and plays them back.</p>
+</template>
+
+<script>
+
+  const screenEl = document.querySelector('.screen');
+  function fitScreen() {
+    updateDividers();
+    const isDesktop = window.matchMedia('(min-width: 761px)').matches;
+    screenEl.style.transformOrigin = isDesktop ? 'center center' : 'top center';
+    screenEl.style.transform = '';
+    const w = screenEl.scrollWidth, h = screenEl.scrollHeight;
+    const scale = isDesktop
+      ? Math.min(1, window.innerWidth / w, window.innerHeight / h)
+      : Math.min(1, window.innerWidth / w);
+    screenEl.style.transform = scale < 1 ? `scale(${scale})` : '';
+  }
+
+  const dividerGroups = [
+    {
+      items: [...document.querySelectorAll('footer .fseg')],
+      breaks: [...document.querySelectorAll('footer .fbreak')],
+      divider: '.fdash'
+    },
+    {
+      items: [...document.querySelectorAll('.links .lseg')],
+      breaks: [...document.querySelectorAll('.links .lbreak')],
+      divider: '.ldot'
+    }
+  ];
+  function updateDividers() {
+    for (const { items, breaks, divider } of dividerGroups) {
+      breaks.forEach(br => { br.hidden = true; });
+      items.forEach(item => { const d = item.querySelector(divider); if (d) d.hidden = false; });
+      void document.body.offsetHeight;
+      let prevTop = null;
+      const startsRow = items.map(item => {
+        const top = item.offsetTop;
+        const isStart = prevTop !== null && Math.abs(top - prevTop) > 2;
+        prevTop = top;
+        return isStart;
+      });
+      items.forEach((item, i) => {
+        const d = item.querySelector(divider);
+        if (d) d.hidden = startsRow[i];
+      });
+      breaks.forEach((br, i) => { br.hidden = !startsRow[i + 1]; });
+    }
+  }
+
+  window.addEventListener('resize', fitScreen);
+  fitScreen();
+
+  const surfaceReady = document.fonts?.ready
+    ? Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 800))])
+    : new Promise(r => setTimeout(r, 100));
+  // show the page once its fonts are in, measured with them, so nothing moves after it appears; a font slower than the
+  // race above swaps in late rather than hold the page back
+  surfaceReady.then(() => {
+    fitScreen();
+    screenEl.classList.add('ready');
+    document.documentElement.classList.remove('booting');
+  });
+</script>
+<script>
+  // the palette's text glows: each gets a blurred copy of itself, drawn from data-glow under it
+  document.querySelectorAll('h1, .sub, .screen .bm-shimmer-btn .bm-word').forEach(e => { e.dataset.glow = e.textContent; });
+</script>
+<script>
+  // the docs view: docs.json, read from the code by tests/unit/docgen.mjs, laid out by domain
+  const LEADS = {
+    control: "The core that keeps time, decides what runs when, and defines the shape every piece is built on.",
+    systems: "Every factory that ticks to a clock, and nothing else.",
+    maths: "The vector, quaternion and matrix math everything is written in.",
+    render: "The renderer and what draws through it: effects, sprites, text, lines, figures.",
+    bcknds: "The backends behind the renderer: WebGL2, WebGPU, and Canvas 2D to keep the API alive headless.",
+    physcs: "Collision queries over boxes and triangle meshes, and the math under them.",
+    world: "Levels, assets, glTF, scenes, procedural motion, and verbs.",
+    audio: "Sound placed in 3D, and music that crossfades and holds the beat.",
+    screen: "HUD, panels, maps, and DOM pinned over the world.",
+    state: "Events, a store, storage over three backends, and versioned saves.",
+    webapi: "The page lifecycle, offline and install, URL state, tabs, dropped files.",
+    devtls: "Debug drawing, capture from any camera, and replay.",
+  };
+
+  const docsView = document.getElementById('docs-view'), showcase = document.querySelector('.screen');
+  const rail = document.getElementById('docs-rail'), files = document.getElementById('docs-files'), list = document.getElementById('docs-list');
+  const search = document.getElementById('docs-search');
+  let docs = null, byName = new Map(), version = null;
+
+  // an element with attributes and children; strings become text, never markup
+  const el = (tag, attrs = {}, ...kids) => {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null && v !== false) node.setAttribute(k, v);
+    for (const kid of kids.flat(Infinity)) if (kid !== null && kid !== undefined && kid !== false) node.append(kid);
+    return node;
+  };
+  // the engine's code on github, and an icon from the sprite
+  const SOURCE = 'https://github.com/octantes/inercia/blob/main/';
+  const icon = (id, slant) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    svg.setAttribute('class', slant ? 'icon slant' : 'icon'); svg.setAttribute('viewBox', '0 0 14 14'); svg.setAttribute('aria-hidden', 'true');
+    use.setAttribute('href', '#' + id); svg.append(use);
+    return svg;
+  };
+  const part = (title, ...body) => el('div', { class: 'doc-part' }, el('h4', {}, title), ...body);
+  const fileHref = (f) => '#docs/' + f.domain + '/' + f.name;
+  const sigOf = (m) => signature(m.name, m.params, m.returns, m.async);
+
+  // two columns, a key and its value, one row per item
+  const rows = (items, key, value) => el('div', { class: 'doc-rows' }, items.map((x) => [el('div', { class: 'k' }, key(x)), el('div', { class: 'v' }, value(x))]));
+
+  // name(params) -> returns
+  const signature = (name, params, returns, isAsync) => el('span', { class: 'doc-sig' },
+    isAsync ? 'async ' : '', name, el('span', { class: 'params' }, '(' + (params ?? '') + ')'),
+    returns ? el('span', { class: 'ret' }, ' -> ' + returns) : '');
+
+  // the graph: capabilities and hooks it takes, the factory, what it hands back
+  function graphOf(f) {
+    const fac = f.factory, inputs = [], outputs = [];
+    for (const [key, o] of Object.entries(fac.options)) {
+      if (o.kind === 'capability') {
+        const target = byName.get(o.of), kind = o.of === key ? '' : ' ' + (o.of ?? 'api'); // a key named after its factory says it once
+        inputs.push(target ? el('a', { class: 'node-box', href: fileHref(target) }, key, el('span', { class: 'kind' }, kind))
+          : el('span', { class: 'node-box' }, key, el('span', { class: 'kind' }, kind)));
+      } else if (o.kind === 'hook') inputs.push(el('span', { class: 'node-box' }, key, el('span', { class: 'kind' }, ' hook')));
+    }
+    const values = Object.values(fac.options).filter((o) => o.kind === 'value').length;
+    if (values) inputs.push(el('span', { class: 'node-box' }, values + ' values'));
+    outputs.push(el('span', { class: 'node-box' }, fac.methods.length + ' methods'));
+    for (const r of f.returns) outputs.push(el('span', { class: 'node-box' }, r.name.replace(/\(.*$/, '') + ' ', el('span', { class: 'kind' }, 'handle')));
+    if (fac.events.length) outputs.push(el('span', { class: 'node-box' }, fac.events.length + ' events'));
+    if (fac.system) outputs.push(el('span', { class: 'node-box' }, fac.system.phase + ' ' + fac.system.order, el('span', { class: 'kind' }, ' ticks')));
+    const core = el('div', { class: 'core' }, fac.export);
+    return el('div', { class: 'doc-graph' }, el('div', { class: 'side in' }, inputs), core, el('div', { class: 'side out' }, outputs));
+  }
+
+  // methods and functions: each its own address in the docs, and a link to the line it is written on
+  const callRows = (f, calls) => el('div', { class: 'doc-rows' }, calls.map((m) => [
+    el('div', { class: 'k', id: 'doc-' + f.name + '-' + m.name },
+      el('a', { class: 'doc-call', href: fileHref(f) + '/' + m.name, title: 'link to ' + m.name }, sigOf(m))),
+    el('div', { class: 'v' }, m.doc ?? '', ' ', el('a', { class: 'doc-line', 'data-call': m.name, href: SOURCE + f.path, target: '_blank', rel: 'noopener',
+      title: 'read ' + m.name + ' on github', 'aria-label': 'read ' + m.name + ' on github' }, icon('icon-source', true))),
+  ]));
+
+  // the line a call is written on: a function, a method, an arrow, or its entry in the object handed back; 0 when none
+  function lineOf(text, name) {
+    const n = name.replace(/[$]/g, '\\$'), lines = text.split('\n');
+    const tries = [
+      new RegExp('^\\s*(export\\s+)?(async\\s+)?function\\*?\\s+' + n + '\\s*\\('),
+      new RegExp('^\\s*(async\\s+)?' + n + '\\s*\\([^)]*\\)\\s*\\{'),
+      new RegExp('^\\s*(export\\s+)?(const|let)?\\s*' + n + '\\s*[:=]\\s*(async\\s*)?(function|\\(|[\\w$]+\\s*=>)'),
+      new RegExp('^\\s*' + n + '\\s*[,:]'),
+    ];
+    for (const re of tries) { const i = lines.findIndex((l) => re.test(l)); if (i >= 0) return i + 1; }
+    return 0;
+  }
+
+  // read each shown file as served and point its calls at their lines; a call not found keeps the file's top
+  function linkLines(shown) {
+    for (const f of shown) {
+      fetch(f.path).then((r) => (r.ok ? r.text() : '')).then((text) => {
+        if (!text) return;
+        document.querySelectorAll('#doc-' + f.name + ' a.doc-line').forEach((a) => {
+          const line = lineOf(text, a.dataset.call);
+          if (line) a.href = SOURCE + f.path + '#L' + line;
+        });
+      }, () => {});
+    }
+  }
+
+  // one option row: name, then its doc with kind, default and range
+  function optionRow([key, o]) {
+    const meta = [o.kind === 'capability' ? 'api of ' + (o.of ?? 'any') : o.kind, o.type, 'default' in o ? 'default ' + JSON.stringify(o.default) : null,
+      o.min !== undefined ? o.min + ' to ' + o.max + (o.unit ? ' ' + o.unit : '') : null, o.live ? 'live' : null, o.setting ? 'setting' : null].filter(Boolean);
+    return [el('div', { class: 'k' }, key), el('div', { class: 'v' }, o.doc ?? '', ' ', el('span', { class: 'meta' }, meta.join(' · ')))];
+  }
+
+  // one file's section, every part apart
+  function fileSection(f) {
+    const fac = f.factory;
+    const tier = fac ? (fac.system ? 'system · ' + fac.system.phase + ' ' + fac.system.order : fac.tier) : 'functions';
+    const name = el('a', { href: SOURCE + f.path, target: '_blank', rel: 'noopener', title: 'read ' + f.path + ' on github' }, f.name);
+    const section = el('section', { class: 'doc-file', id: 'doc-' + f.name },
+      el('div', { class: 'doc-file-head' }, el('h3', {}, name), el('span', { class: 'doc-path' }, f.path), el('span', { class: 'doc-tier' }, tier)),
+      el('ul', { class: 'doc-about' }, el('li', {}, f.is), f.owns ? el('li', {}, 'owns ' + f.owns) : null));
+    if (fac) section.append(graphOf(f));
+    if (f.contract) section.append(part('contract', el('pre', { class: 'doc-code' }, f.contract)));
+
+    // the rest folds, in the order a file is learned: what you call, how it is set up, what it hands back, what it says,
+    // then what holds underneath; all start folded, so a card is its head, its graph and its contract
+    const chips = (items) => el('div', { class: 'doc-chips' }, items.map((x) => el('span', { class: 'doc-chip' }, x)));
+    const options = Object.entries(fac?.options ?? {});
+    const folds = [
+      fac && ['methods', fac.methods.length, () => callRows(f, fac.methods)],
+      f.functions.length && ['functions', f.functions.length, () => callRows(f, f.functions)],
+      options.length && ['options', options.length, () => el('div', { class: 'doc-rows' }, options.map(optionRow))],
+      f.returns.length && ['returns', f.returns.length, () => rows(f.returns, (r) => r.name, (r) => el('span', { class: 'doc-sig' }, r.shape))],
+      fac?.values.length && ['values', fac.values.length, () => rows(fac.values, (v) => v.name, (v) => v.doc)],
+      fac?.events.length && ['events', fac.events.length, () => chips(fac.events)],
+      fac?.reports.length && ['reports', fac.reports.length, () => chips(fac.reports)],
+      ...f.notes.map((n) => [n.title.toLowerCase(), null, () => el('pre', { class: 'doc-code' }, n.lines.join('\n'))]),
+      f.invariants.length && ['invariants', f.invariants.length, () => el('ul', { class: 'doc-list' }, f.invariants.map((i) => el('li', {}, i)))],
+    ].filter(Boolean);
+    folds.forEach(([title, count, body]) => section.append(fold(title, count, false, body())));
+    return section;
+  }
+
+  // a section that folds: its title is the button, its count beside it
+  function fold(title, count, open, ...body) {
+    const label = count === null ? '' : el('span', { class: 'count' }, String(count));
+    const button = el('button', { class: 'fold', type: 'button', 'aria-expanded': String(open) }, title, label);
+    return el('div', { class: 'doc-part doc-fold' + (open ? ' open' : '') }, el('h4', {}, button), ...body);
+  }
+
+  // the rail: one tab per domain, with its file count
+  function buildRail() {
+    for (const d of docs.domains) {
+      list.append(el('a', { class: 'tab', 'data-domain': d.id, href: '#docs/' + d.id }, d.id, el('span', { class: 'count' }, String(d.files.length))));
+    }
+  }
+
+  // a light highlight for the pages' code: keywords and tags in lirio, strings in cristal, numbers and attributes dimmer
+  const TOKENS = new RegExp([
+    String.raw`("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')`,                    // 1 strings
+    String.raw`\b(import|from|await|async|const|let|function|return|export|new)\b`,   // 2 keywords
+    String.raw`\b(\d+(?:\.\d+)*)\b`,                                       // 3 numbers and versions
+    String.raw`(<\/?[a-z]+|\/?>)`,                                         // 4 html tags
+    String.raw`\b([a-z]+)(?==)`,                                           // 5 html attributes
+  ].join('|'), 'g');
+  function highlight(pre) {
+    const text = pre.textContent, out = [];
+    let at = 0;
+    for (const m of text.matchAll(TOKENS)) {
+      out.push(text.slice(at, m.index));
+      const kind = m[1] ? 'str' : m[2] ? 'kw' : m[3] ? 'num' : m[4] ? 'tag' : 'attr';
+      out.push(el('span', { class: 'hl-' + kind }, m[0]));
+      at = m.index + m[0].length;
+    }
+    out.push(text.slice(at));
+    pre.replaceChildren(...out);
+  }
+
+  // the pages before the domains, each a template: the overview, counted from docs.json and versioned from package.json,
+  // and the setup
+  const PAGES = {
+    overview: ['True Independence', 'The inercia engine is plain JavaScript on what every browser already has: WebGL2, WebGPU, Canvas 2D, '
+      + 'Web Audio and the DOM. No dependencies, no build step, nothing between your code and the page.'],
+    setup: ['Setup', 'What it takes to get the engine onto a page: install it, map it, serve it.'],
+  };
+  function showPage(id) {
+    rail.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.domain === id));
+    document.getElementById('docs-title').textContent = PAGES[id][0];
+    document.getElementById('docs-lead').textContent = PAGES[id][1];
+    document.getElementById('docs-explainer').hidden = true;
+    const page = el('section', { class: 'doc-file doc-page' }, document.getElementById('docs-' + id).content.cloneNode(true));
+    const counts = { files: docs.files.length, domains: docs.domains.length, factories: docs.files.filter((f) => f.factory).length };
+    page.querySelectorAll('[data-count]').forEach((n) => { n.textContent = String(counts[n.dataset.count]); });
+    page.querySelectorAll('[data-version]').forEach((n) => { n.textContent = version ?? 'unknown'; });
+    page.querySelectorAll('pre.doc-code').forEach(highlight);
+    files.replaceChildren(page);
+    files.classList.remove('cols');
+    document.getElementById('docs-shelf').scrollTop = 0;
+    pageRail();
+  }
+
+  // show one domain, or the search results, then scroll to a file when one is named
+  function showDomain(id, file, call) {
+    const domain = docs.domains.find((d) => d.id === id) ?? docs.domains[0];
+    rail.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.domain === domain.id));
+    document.getElementById('docs-title').textContent = domain.id;
+    document.getElementById('docs-lead').textContent = LEADS[domain.id] ?? '';
+    const explainer = document.getElementById('docs-explainer'), slot = document.querySelector('template[data-explainer="' + domain.id + '"]');
+    explainer.replaceChildren(slot ? slot.content.cloneNode(true) : '');
+    explainer.hidden = !explainer.textContent.trim();
+    const shown = domain.files.map((p) => docs.files.find((f) => f.path === p));
+    layCards(shown.map(fileSection));
+    linkLines(shown);
+    pageRail();
+
+    // a named call is marked and brought to the middle, a named file to the top
+    const row = call && document.getElementById('doc-' + file + '-' + call), target = file && document.getElementById('doc-' + file);
+    if (row) {
+      const folded = row.closest('.doc-fold');
+      folded?.classList.add('open');
+      folded?.querySelector('button.fold').setAttribute('aria-expanded', 'true');
+      row.classList.add('hit');
+      row.nextElementSibling?.classList.add('hit');
+      row.scrollIntoView({ block: 'center' });
+    } else if (target) target.scrollIntoView(); else document.getElementById('docs-shelf').scrollTop = 0;
+  }
+
+  // a domain's cards: on a wide shelf in two columns, each card going to the shorter one so the order still reads left
+  // to right, and opening a section grows only its own column; on a narrow one, one column
+  const WIDE = matchMedia('(min-width: 1101px)');
+  function layCards(cards) {
+    files.classList.toggle('cols', WIDE.matches);
+    if (!WIDE.matches) { files.replaceChildren(...cards); return; }
+    const cols = [el('div', { class: 'col' }), el('div', { class: 'col' })];
+    files.replaceChildren(...cols);
+    for (const card of cards) {
+      const [a, b] = cols;
+      (a.offsetHeight <= b.offsetHeight ? a : b).append(card);
+    }
+  }
+  WIDE.addEventListener('change', () => {                                    // only a domain's cards carry ids
+    const cards = [...files.querySelectorAll('.doc-file[id]')];
+    if (cards.length) layCards(cards);
+  });
+
+  // on a phone the rail is a bar: up to three tabs share its width, the open one in the middle unless it is first or
+  // last, and the arrows open the tab before or after it
+  const NARROWEST = 84;                                                     // px a tab needs on the bar
+  let first = 0;
+  function pageRail(step = 0) {
+    const tabs = [...list.querySelectorAll('.tab')], arrows = rail.querySelectorAll('.rail-arrow');
+    const active = tabs.findIndex((t) => t.classList.contains('active'));
+    if (step) {
+      const next = tabs[Math.max(0, Math.min(tabs.length - 1, (active < 0 ? first : active) + step))];
+      if (next) location.hash = next.getAttribute('href');
+      return;
+    }
+    tabs.forEach((t) => { t.hidden = false; });
+    if (!matchMedia('(max-width: 760px)').matches) return;
+    const shown = Math.max(1, Math.min(3, Math.floor((list.clientWidth + 6) / (NARROWEST + 6))));
+    if (active >= 0) first = active - Math.floor(shown / 2);               // the open tab in the middle, but at the ends
+    first = Math.max(0, Math.min(first, tabs.length - shown));
+    tabs.forEach((t, i) => { t.hidden = i < first || i >= first + shown; });
+    arrows[0].disabled = active === 0;
+    arrows[1].disabled = active === tabs.length - 1;
+  }
+  files.addEventListener('click', (e) => {
+    const button = e.target.closest('button.fold');
+    if (!button) return;
+    const open = button.closest('.doc-fold').classList.toggle('open');
+    button.setAttribute('aria-expanded', String(open));
+  });
+  // the topbar keeps its labels while they fit, and drops to icons only when they would overflow
+  const topbar = docsView.querySelector('.topbar');
+  function fitTopbar() {
+    topbar.classList.remove('compact');
+    topbar.classList.toggle('compact', topbar.scrollWidth > topbar.clientWidth);
+  }
+  addEventListener('resize', fitTopbar);
+
+  rail.querySelectorAll('.rail-arrow').forEach((b) => b.addEventListener('click', () => pageRail(Number(b.dataset.step))));
+  addEventListener('resize', () => pageRail());
+
+  // every method, function, option and file whose name holds the query
+  function showSearch(q) {
+    const hits = [];
+    for (const f of docs.files) {
+      const link = (...label) => el('a', { class: 'doc-sig', href: fileHref(f) }, ...label);
+
+      if (f.name.includes(q)) hits.push([link(f.path), f.is]);
+      for (const m of [...(f.factory?.methods ?? []), ...f.functions]) {
+        if (m.name.toLowerCase().includes(q)) hits.push([el('a', { class: 'doc-sig', href: fileHref(f) + '/' + m.name }, f.name + '.', sigOf(m)), m.doc]);
+      }
+      for (const [k, o] of Object.entries(f.factory?.options ?? {})) if (k.toLowerCase().includes(q)) hits.push([link(f.name + ' option ' + k), o.doc]);
+    }
+    rail.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
+    document.getElementById('docs-title').textContent = hits.length + ' found';
+    document.getElementById('docs-lead').textContent = 'Matching "' + q + '".';
+    document.getElementById('docs-explainer').hidden = true;
+    files.classList.remove('cols');
+    files.replaceChildren(el('div', { class: 'doc-file' }, rows(hits.slice(0, 200), ([k]) => k, ([, v]) => v ?? '')));
+  }
+
+  // the route: #docs, #docs/<domain>, #docs/<domain>/<file>; anything else is the showcase
+  async function route() {
+    const parts = location.hash.replace(/^#/, '').split('/');
+    const inDocs = parts[0] === 'docs';
+    docsView.hidden = !inDocs;
+    showcase.hidden = inDocs;
+    if (!inDocs) return;
+    fitTopbar();
+    if (!docs) {
+      docs = await fetch('docs.json').then((r) => r.json());
+      byName = new Map(docs.files.map((f) => [f.name, f]));
+      version = await fetch('package.json').then((r) => r.json()).then((p) => p.version, () => null);
+      buildRail();
+    }
+    if (!parts[1] || PAGES[parts[1]]) showPage(parts[1] || 'overview'); else showDomain(parts[1], parts[2], parts[3]);
+  }
+
+  search.addEventListener('input', () => { const q = search.value.trim().toLowerCase(); if (q.length > 1) showSearch(q); else route(); });
+  window.addEventListener('hashchange', route);
+  route();
+</script>
+<script type="module">
+  // the setup frame: a glass pyramid splitting a lirio ray by real refraction, turned by hand or on its own
+  import {
+    createRendererFor, createCamera, createScene, createLighting, createOrchestrator, createPost,
+    quatFromEuler, quatRotateVec3, rayTriangle, triangleNormal, vec3Refract, mat4Multiply,
+  } from "./index.js";
+
+  // the renderer hands back the canvas it draws on: a backend that fails after claiming one leaves a fresh one in its place
+  const { renderer, backend, canvas } = await createRendererFor({ canvas: document.getElementById("cover-triangle"), fallback: true });
+
+  const camera = createCamera({ position: [0, 0.35, 4.6], fov: 50, aspect: canvas.width / canvas.height });
+  const scene = createScene();
+  const lighting = createLighting();
+
+  lighting.setAmbient([1, 1, 1], 0.25);
+  lighting.setDirectional([-0.4, -0.7, -1], [1, 1, 1], 0.35);
+
+  // the last pass, in glsl and wgsl: the scene and the vapor its light scatters in, from three layers of that light:
+  // tight (source alpha), near (source rgb) and far (input1); input0 is the scene
+  // params: x time in seconds, y haze strength, z vapor strength, w exposure
+  const VAPOR = {
+    glsl: `
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+      }
+      float fbm(vec2 p) {
+        float v = 0.0, a = 0.5;
+        for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
+        return v;
+      }
+      vec4 effect(vec2 uv) {
+        vec4 packed = texture(uSource, uv);
+        vec3 base = texture(uInput0, uv).rgb, glow = packed.rgb, wide = texture(uInput1, uv).rgb;
+        vec3 tight = glow / max(max(glow.r, max(glow.g, glow.b)), 1e-3) * packed.a;  // the near haze's hue, the tight light's strength
+        float aspect = uTexel.y / uTexel.x, t = uParams.x, lit = dot(wide, vec3(0.333));  // stirred by the far haze alone: a sharp
+        // light would squeeze the noise into bands along each line
+        vec2 p = vec2(uv.x * aspect, uv.y);
+
+        // two layers of vapor, a slow wide one and a quicker fine one, curled by noise and stirred by the light
+        vec2 q = vec2(fbm(p * 2.6 + vec2(0.0, t * 0.06)), fbm(p * 2.6 + vec2(5.2, 1.3) - t * 0.05));
+        float far = fbm(p * 2.6 + 2.6 * q + vec2(t * 0.04, -t * 0.03) + lit * 4.0);
+        float close = fbm(p * 5.5 - 1.8 * q + vec2(-t * 0.09, t * 0.05) + lit * 3.0);
+        float v = smoothstep(0.2, 0.85, far * 0.65 + close * 0.45);
+
+        // the light scatters where the vapor is: the tight light only in vapor, a near haze around it, a far one in the air
+        vec3 scatter = (tight * 3.0 * v + glow * (0.15 + 1.6 * v) + wide * (0.6 + 3.5 * v)) * uParams.z;
+
+        vec3 col = base * (1.0 - 0.2 * v) + glow * uParams.y + scatter + v * 0.02 * vec3(0.85, 0.86, 0.88);
+
+        // tonemapped by its peak, so a hue holds, then dithered by a grain that stays still
+        float peak = max(max(col.r, col.g), max(col.b, 1e-4));
+        col = col * (1.0 - exp(-peak * uParams.w)) / peak;
+        return vec4(col, 1.0);
+      }`,
+    wgsl: `
+      fn hash(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453); }
+      fn noise(p: vec2<f32>) -> f32 {
+        let i = floor(p); let f = fract(p); let u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2<f32>(1.0, 0.0)), u.x), mix(hash(i + vec2<f32>(0.0, 1.0)), hash(i + vec2<f32>(1.0, 1.0)), u.x), u.y);
+      }
+      fn fbm(p0: vec2<f32>) -> f32 {
+        var v = 0.0; var a = 0.5; var p = p0;
+        for (var i = 0; i < 5; i = i + 1) { v = v + a * noise(p); p = p * 2.03 + vec2<f32>(1.7, 9.2); a = a * 0.5; }
+        return v;
+      }
+      fn effect(uv: vec2<f32>) -> vec4<f32> {
+        let packed = textureSample(source, sourceSampler, uv);
+        let base = textureSample(input0, sourceSampler, uv).rgb;
+        let glow = packed.rgb;
+        let wide = textureSample(input1, sourceSampler, uv).rgb;
+        let tight = glow / max(max(glow.r, max(glow.g, glow.b)), 1e-3) * packed.a;
+        let aspect = params.texel.y / params.texel.x; let t = params.values.x;
+        let lit = dot(wide, vec3<f32>(0.333));
+        let p = vec2<f32>(uv.x * aspect, uv.y);
+        let q = vec2<f32>(fbm(p * 2.6 + vec2<f32>(0.0, t * 0.06)), fbm(p * 2.6 + vec2<f32>(5.2, 1.3) - t * 0.05));
+        let far = fbm(p * 2.6 + 2.6 * q + vec2<f32>(t * 0.04, -t * 0.03) + lit * 4.0);
+        let close = fbm(p * 5.5 - 1.8 * q + vec2<f32>(-t * 0.09, t * 0.05) + lit * 3.0);
+        let v = smoothstep(0.2, 0.85, far * 0.65 + close * 0.45);
+        let scatter = (tight * 3.0 * v + glow * (0.15 + 1.6 * v) + wide * (0.6 + 3.5 * v)) * params.values.z;
+        var col = base * (1.0 - 0.2 * v) + glow * params.values.y + scatter + v * 0.02 * vec3<f32>(0.85, 0.86, 0.88);
+        let peak = max(max(col.r, col.g), max(col.b, 1e-4));
+        col = col * (1.0 - exp(-peak * params.values.w)) / peak;
+        return vec4<f32>(col, 1.0);
+      }`,
+  };
+
+  // the edges and the lasers drawn exactly over the scene: each is a segment in uv with a width in pixels and a color at each
+  // end, read from the run's data as four texels, (u0, v0, u1, v1), (width0, width1, soft, 0), color0 and color1; params.x
+  // is the count; a pixel adds the area of every segment that covers it, as light adds, so lines stay smooth at any angle
+  // and keep their light where they cross; ends are cut flat, so segments meeting at a corner barely overlap; a soft
+  // segment is a haze instead, fading from its middle over its width, in at its start and cut at its end, where the glass
+  // ends
+  const SEGMENTS = 100;
+  const LINES = {
+    glsl: `
+      vec2 cover(vec2 px, vec4 seg, vec4 w) {
+        vec2 a = seg.xy / uTexel, b = seg.zw / uTexel;
+        float len = max(length(b - a), 1e-6);
+        vec2 along = (b - a) / len;
+        float s = dot(px - a, along), d = abs(dot(px - a, vec2(-along.y, along.x))), t = clamp(s / len, 0.0, 1.0);
+        float width = mix(w.x, w.y, t), full = max(width, 1.0);
+        if (w.z > 0.0) {
+          float r = width * 0.5;
+          return vec2(exp(-d * d / (r * r)) * smoothstep(-w.x * 0.5, w.x * 0.5, s) * clamp(len - s + 0.5, 0.0, 1.0), t);
+        }
+        float ends = clamp(s + 0.5, 0.0, 1.0) * clamp(len - s + 0.5, 0.0, 1.0);
+        return vec2(clamp(full * 0.5 + 0.5 - d, 0.0, 1.0) * width / full * ends, t);
+      }
+      vec4 effect(vec2 uv) {
+        vec2 px = uv / uTexel;
+        vec3 light = vec3(0.0);
+        int n = int(uParams.x);
+        for (int i = 0; i < ${SEGMENTS}; i++) {
+          if (i >= n) break;
+          vec2 c = cover(px, texelFetch(uData, ivec2(4 * i, 0), 0), texelFetch(uData, ivec2(4 * i + 1, 0), 0));
+          if (c.x > 0.0) light += mix(texelFetch(uData, ivec2(4 * i + 2, 0), 0).rgb, texelFetch(uData, ivec2(4 * i + 3, 0), 0).rgb, c.y) * c.x;
+        }
+        vec4 s = texture(uSource, uv);
+        return vec4(s.rgb + light, s.a);
+      }`,
+    wgsl: `
+      fn cover(px: vec2<f32>, seg: vec4<f32>, w: vec4<f32>) -> vec2<f32> {
+        let a = seg.xy / params.texel; let b = seg.zw / params.texel;
+        let len = max(length(b - a), 1e-6); let along = (b - a) / len;
+        let s = dot(px - a, along); let d = abs(dot(px - a, vec2<f32>(-along.y, along.x))); let t = clamp(s / len, 0.0, 1.0);
+        let width = mix(w.x, w.y, t); let full = max(width, 1.0);
+        if (w.z > 0.0) {
+          let r = width * 0.5;
+          return vec2<f32>(exp(-d * d / (r * r)) * smoothstep(-w.x * 0.5, w.x * 0.5, s) * clamp(len - s + 0.5, 0.0, 1.0), t);
+        }
+        let ends = clamp(s + 0.5, 0.0, 1.0) * clamp(len - s + 0.5, 0.0, 1.0);
+        return vec2<f32>(clamp(full * 0.5 + 0.5 - d, 0.0, 1.0) * width / full * ends, t);
+      }
+      fn effect(uv: vec2<f32>) -> vec4<f32> {
+        let px = uv / params.texel;
+        var light = vec3<f32>(0.0);
+        let n = i32(params.values.x);
+        for (var i = 0; i < ${SEGMENTS}; i++) {
+          if (i >= n) { break; }
+          let c = cover(px, textureLoad(data, vec2<i32>(4 * i, 0), 0), textureLoad(data, vec2<i32>(4 * i + 1, 0), 0));
+          if (c.x > 0.0) {
+            light += mix(textureLoad(data, vec2<i32>(4 * i + 2, 0), 0).rgb, textureLoad(data, vec2<i32>(4 * i + 3, 0), 0).rgb, c.y) * c.x;
+          }
+        }
+        let s = textureSample(source, sourceSampler, uv);
+        return vec4<f32>(s.rgb + light, s.a);
+      }`,
+  };
+
+  // the console's dither: each channel offset by a fixed 4x4 pattern, -4 to 3 in eighths of a level, then cut to 5 bits,
+  // so gradients break into the ordered crosshatch of 15-bit color; params.x is a cell's size in pixels
+  const PS1 = {
+    glsl: `
+      vec4 effect(vec2 uv) {
+        ivec2 p = ivec2(uv / uTexel / uParams.x) % 4;
+        int i = p.y * 4 + p.x;
+        float m[16] = float[16](-4.0, 0.0, -3.0, 1.0, 2.0, -2.0, 3.0, -1.0, -3.0, 1.0, -4.0, 0.0, 3.0, -1.0, 2.0, -2.0);
+        vec3 c = clamp(texture(uSource, uv).rgb * 255.0 + m[i], 0.0, 255.0);
+        return vec4(floor(c / 8.0) * 8.0 / 248.0, 1.0);
+      }`,
+    wgsl: `
+      fn effect(uv: vec2<f32>) -> vec4<f32> {
+        let p = vec2<i32>(uv / params.texel / params.values.x) % vec2<i32>(4);
+        var m = array<f32, 16>(-4.0, 0.0, -3.0, 1.0, 2.0, -2.0, 3.0, -1.0, -3.0, 1.0, -4.0, 0.0, 3.0, -1.0, 2.0, -2.0);
+        let c = clamp(textureSample(source, sourceSampler, uv).rgb * 255.0 + m[p.y * 4 + p.x], vec3<f32>(0.0), vec3<f32>(255.0));
+        return vec4<f32>(floor(c / 8.0) * 8.0 / 248.0, 1.0);
+      }`,
+  };
+
+  // the near haze in rgb and the tight light's brightness in alpha, so the last pass reads three layers in two textures
+  const PACK = {
+    glsl: "vec4 effect(vec2 uv) { return vec4(texture(uInput0, uv).rgb, dot(texture(uInput1, uv).rgb, vec3(0.333))); }",
+    wgsl: "fn effect(uv: vec2<f32>) -> vec4<f32> { return vec4<f32>(textureSample(input0, sourceSampler, uv).rgb, "
+      + "dot(textureSample(input1, sourceSampler, uv).rgb, vec3<f32>(0.333))); }",
+  };
+
+  // the bloom, over a scene drawn antialiased so thin light stays smooth: a near haze at an eighth of the
+  // canvas and a far one at a sixteenth, both blurred twice, a tight light at half for the vapor beside the lines,
+  // then the vapor pass over all of it
+  // each pass's scale is a fraction of the canvas, whatever size the scene is drawn at, so the light looks the same on any
+  // screen; every blur at a new size starts at step 1 and widens only once the image is smooth at that scale: a wider first step
+  // samples past a thin line and leaves copies of it
+  const BLOOM = [
+    { effect: LINES, name: "lit", scale: 1, data: () => segmentData, params: () => [segmentCount, 0, 0, 0] },
+    { effect: "copy", name: "down-1", scale: 1 },                          // halved step by step, each step averaging four
+    { effect: "copy", name: "down-2", scale: 0.5 },                         // texels, so no thin line breaks into beads
+    { effect: "blur", name: "tight-x", scale: 0.5, params: [1, 0, 0, 0] },  // the light beside a line: fine, then wider,
+    { effect: "blur", name: "tight-y", scale: 0.5, params: [0, 1, 0, 0] },  // then wide at half size, so it fades out with
+    { effect: "blur", name: "tight-xx", scale: 0.5, params: [1.75, 0, 0, 0] },  // no edge
+    { effect: "blur", name: "tight-yy", scale: 0.5, params: [0, 1.75, 0, 0] },
+    { effect: "copy", name: "tight-down", scale: 0.25 },
+    { effect: "blur", name: "tight-xxx", scale: 0.25, params: [2.5, 0, 0, 0] },
+    { effect: "blur", name: "tight", scale: 0.25, params: [0, 2.5, 0, 0] },
+    { effect: "copy", name: "down-3", scale: 0.25 },
+    { effect: "copy", name: "down-4", scale: 0.125 },
+    { effect: "blur", name: "near-x", scale: 0.125, params: [1, 0, 0, 0] },
+    { effect: "blur", name: "near-y", scale: 0.125, params: [0, 1, 0, 0] },
+    { effect: "blur", name: "near-xx", scale: 0.125, params: [1.5, 0, 0, 0] },
+    { effect: "blur", name: "near-yy", scale: 0.125, params: [0, 1.5, 0, 0] },
+    { effect: "blur", name: "near-xxx", scale: 0.125, params: [3, 0, 0, 0] },
+    { effect: "blur", name: "near", scale: 0.125, params: [0, 3, 0, 0] },
+    { effect: "copy", name: "down-5", scale: 0.0625 },
+    { effect: "blur", name: "far-x", scale: 0.0625, params: [2, 0, 0, 0] },
+    { effect: "blur", name: "far-y", scale: 0.0625, params: [0, 2, 0, 0] },
+    { effect: "blur", name: "far-xx", scale: 0.0625, params: [4, 0, 0, 0] },
+    { effect: "blur", name: "far", scale: 0.0625, params: [0, 4, 0, 0] },
+    { effect: PACK, name: "packed", scale: 0.5, inputs: ["near", "tight"] },
+    { effect: VAPOR, name: "vapor", scale: 1, inputs: ["lit", "far"], params: () => [clockTime, 0.35, 1.0, 0.85] },
+    { effect: "fxaa", name: "smooth", scale: 1 },                          // the edges smoothed once more, at the canvas
+    { effect: PS1, name: "ps1", params: () => [Math.max(1, Math.round(canvas.height / 200)), 0, 0, 0] },  // last, so nothing
+                                                                           // smooths its pattern; cells sized as on a 200-line screen
+  ];
+  const HOT = 2.2;                                                          // the light outshines white, so it blooms in its color
+
+  const LIRIO = [152, 108, 152], CRISTAL = [138, 182, 187], GLASS = [216, 218, 222];
+  const unit = (c) => c.map((v) => v / 255);
+  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+
+  // the light: one ray in, split into bands whose glass index spreads from 1.45 to 1.75 (dispersion, exaggerated)
+  const BANDS = 15;
+  const CROSS = 0.9, OUTWARD = 0.25;              // the least glass the fan crosses; the least cosine it leaves its face at
+  const GRAZE = 0.45;                             // below this cosine of the way in, the ray bends less and less
+  const SHARE = 3.5 / BANDS, LEAVE = 0.85;        // a band's share of the ray, more than its fraction so the fan reads; the sine
+                                                  // of the steepest way out, well short of grazing
+  const bands = Array.from({ length: BANDS }, (_, i) => {
+    const t = i / (BANDS - 1);
+    return { index: 1.45 + 0.3 * t, color: mix(LIRIO, CRISTAL, t) };
+  });
+  const AIM = [0, 0.05, 0], SOURCE = [-6, -0.9, 0.15].map((v, i) => AIM[i] + (v - AIM[i]) * 4);   // far past any window's edge
+
+  // the pyramid: a square base and an apex, its faces wound outward
+  const apex = [0, 0.95, 0], base = [[-0.75, -0.55, 0.75], [0.75, -0.55, 0.75], [0.75, -0.55, -0.75], [-0.75, -0.55, -0.75]];
+  const faces = [
+    [base[0], base[1], apex], [base[1], base[2], apex], [base[2], base[3], apex], [base[3], base[0], apex],
+    [base[0], base[3], base[2]], [base[0], base[2], base[1]],
+  ];
+
+  // a mesh from flat triangles, each with its own normal; uvs run along x, so a two-texel texture blends from end to end
+  function meshOf(tris, uvsOf) {
+    const positions = [], normals = [], uvs = [];
+    for (const tri of tris) {
+      const n = triangleNormal(...tri);
+      for (const p of tri) { positions.push(...p); normals.push(...n); uvs.push(uvsOf(p), 0.5); }
+    }
+    return renderer.createMesh({ positions: new Float32Array(positions), normals: new Float32Array(normals), uvs: new Float32Array(uvs) });
+  }
+
+  // a unit rod along +z, from 0 to 1, square in section; scaled to length and turned to its direction per frame
+  const ring = [[1, 1], [-1, 1], [-1, -1], [1, -1]], rodTris = [];
+  for (let i = 0; i < 4; i++) {
+    const [s0, t0] = ring[i], [s1, t1] = ring[(i + 1) % 4], at = (s, t, z) => [s, t, z];
+    rodTris.push([at(s0, t0, 0), at(s1, t1, 0), at(s1, t1, 1)], [at(s0, t0, 0), at(s1, t1, 1), at(s0, t0, 1)]);
+  }
+  const rodMesh = renderer.createMesh((() => {
+    const positions = [], normals = [], uvs = [];
+    for (const tri of rodTris) for (const [x, y, z] of tri) { positions.push(x, y, z); normals.push(x, y, 0); uvs.push(0.25 + 0.5 * z, 0.5); }
+    return { positions: new Float32Array(positions), normals: new Float32Array(normals), uvs: new Float32Array(uvs) };
+  })());
+
+  // an unlit color, optionally blending from one color to another along the rod, hot times brighter
+  function glow(from, to = from, hot = HOT) {
+    const texture = renderer.createTexture({ data: new Uint8Array([...from, 255, ...to, 255]), width: 2, height: 1, filter: "linear", wrap: "clamp" });
+    return renderer.createMaterial({ mode: "unlit", color: [hot, hot, hot, 1], texture, doubleSided: true });
+  }
+
+  scene.createEntity({ id: "pyramid" });
+  const glass = renderer.createMaterial({ color: [...unit(GLASS), 0.12], alphaMode: "blend", roughness: 0.45, doubleSided: true });
+  scene.createEntity({ id: "glass", parent: "pyramid", mesh: meshOf(faces, () => 0.5), material: glass });
+
+  // the pyramid's eight edges, so it reads against the dark
+  const edge = glow(GLASS, GLASS, 0.9), edges = [...base.map((p, i) => [p, base[(i + 1) % 4]]), ...base.map((p) => [p, apex])];
+  edges.forEach(([p, q], i) => scene.createEntity({ id: "edge-" + i, parent: "pyramid", mesh: rodMesh, material: edge, ...rodTransform(p, q, 0.0035) }));
+
+  // position, rotation and scale that lay the unit rod from p to q, w thick
+  function rodTransform(p, q, w) {
+    const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], len = Math.hypot(...d) || 1e-6;
+    const z = d.map((v) => v / len), c = 1 + z[2];
+    const rotation = c < 1e-6 ? [0, 1, 0, 0] : (() => { const r = [-z[1], z[0], 0, c], l = Math.hypot(...r); return r.map((v) => v / l); })();
+    return { position: p, rotation, scale: [w, w, len] };
+  }
+
+  // the segments the lines pass draws, rebuilt each frame from the pyramid as drawn: world endpoints, a width in world
+  // units, and a color at each end; the rods above draw the edges only where there is no chain
+  const segments = [];
+  const segmentData = new Float32Array(SEGMENTS * 16), viewClip = new Float32Array(16), cp = [0, 0, 0, 0], cq = [0, 0, 0, 0];
+  let segmentCount = 0;
+  const EDGE_COLOR = unit(GLASS).map((v) => v * 0.9);
+  const bright = (c, power = 1) => unit(c).map((v) => v * HOT * power);   // a palette color, hot times brighter
+
+  // a point carried by a matrix -> point
+  const carry = (m, [x, y, z]) => [0, 1, 2].map((r) => m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r]);
+
+  // add a segment from p to q, w wide or [at p, at q], colored c0 at p and c1 at q, a haze when soft
+  const segment = (p, q, w, c0, c1 = c0, soft = 0) => { if (segments.length < SEGMENTS) segments.push({ p, q, w, c0, c1, soft }); };
+
+  // project every segment into the data the lines pass reads: a segment running behind the camera is cut at the near
+  // plane, one wholly behind is dropped
+  function projectSegments(height) {
+    mat4Multiply(camera.projectionMatrix, camera.renderViewMatrix, viewClip);
+    const toClip = (p, out) => { for (let r = 0; r < 4; r++) out[r] = viewClip[r] * p[0] + viewClip[4 + r] * p[1] + viewClip[8 + r] * p[2] + viewClip[12 + r]; };
+    const near = 0.05, scale = camera.projectionMatrix[5] * height * 0.5;
+    segmentCount = 0;
+
+    for (const { p, q, w, c0, c1, soft } of segments) {
+      toClip(p, cp); toClip(q, cq);
+      if (cp[3] < near && cq[3] < near) continue;
+      for (const [a, b] of [[cp, cq], [cq, cp]]) {
+        if (a[3] >= near) continue;
+        const t = (near - a[3]) / (b[3] - a[3]);
+        for (let r = 0; r < 4; r++) a[r] += (b[r] - a[r]) * t;
+      }
+      segmentData.set([cp[0] / cp[3] * 0.5 + 0.5, cp[1] / cp[3] * 0.5 + 0.5, cq[0] / cq[3] * 0.5 + 0.5, cq[1] / cq[3] * 0.5 + 0.5,
+        (w[0] ?? w) * scale / cp[3], (w[1] ?? w) * scale / cq[3], soft, 0, ...c0, 1, ...c1, 1], segmentCount++ * 16);
+    }
+  }
+
+  // the nearest face a ray hits past a small offset, with its outward normal
+  function hit(origin, dir, world) {
+    let best = null;
+    for (const [face, tri] of world.entries()) {
+      const t = rayTriangle(origin, dir, ...tri);
+      if (t > 1e-4 && (!best || t < best.t)) best = { t, face, normal: triangleNormal(...tri) };
+    }
+    if (!best) return null;
+    best.point = origin.map((v, i) => v + dir[i] * best.t);
+    return best;
+  }
+
+  const along = (p, d, t) => p.map((v, i) => v + d[i] * t);
+  const unitOf = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  // whether a point on a triangle's plane lies within it
+  const inside = (p, [a, b, c]) => {
+    const n = cross(b.map((v, i) => v - a[i]), c.map((v, i) => v - a[i]));
+    return [[a, b], [b, c], [c, a]].every(([u, w]) => {
+      const e = cross(w.map((v, i) => v - u[i]), p.map((v, i) => v - u[i]));
+      return e[0] * n[0] + e[1] * n[1] + e[2] * n[2] >= 0;
+    });
+  };
+  const against = (n, d) => (n[0] * d[0] + n[1] * d[1] + n[2] * d[2] > 0 ? n.map((v) => -v) : n);
+
+  // the edges and the light through the pyramid as drawn this frame, so the lasers never slip off the glass mid-drag: the
+  // ray in, then per band its path inside the glass as a haze of uncolored light, reflected until it can leave, and the
+  // ray out in the band's color
+  const EMERGE = 0.35, EXIT_GLOW = 0.06;                                    // the way a ray turns its color, the glow's width
+  const HAZE_WIDTH = 0.22, HAZE = 0.2;                                     // the haze's width and its share of a band's light
+  function trace() {
+    const m = pyramid.renderWorld;
+    const world = faces.map((tri) => tri.map((p) => carry(m, p)));
+    segments.length = 0;
+    for (const [p, q] of edges) segment(carry(m, p), carry(m, q), 0.007, EDGE_COLOR);
+
+    const dir = unitOf(AIM.map((v, i) => v - SOURCE[i]));
+    const entry = hit(SOURCE, dir, world);
+    segment(SOURCE, entry ? entry.point : along(SOURCE, dir, 60), 0.016, bright(LIRIO, 0.9));
+    if (!entry) return;
+
+    // every band refracts in at the face the ray meets; the nearer the ray comes to grazing that face, the less it bends, so
+    // the light always crosses the body of the glass and never runs along under a face to leave beside where it came in
+    const inward = against(entry.normal, dir), facing = -(dir[0] * inward[0] + dir[1] * inward[1] + dir[2] * inward[2]);
+    const g = Math.min(1, Math.max(0, facing / GRAZE)), bend = g * g * (3 - 2 * g);
+    const paths = bands.map((band) => {
+      const r = vec3Refract(dir, inward, 1 / band.index, [0, 0, 0]) ?? dir;
+      return { band, d: unitOf(dir.map((v, i) => v + (r[i] - v) * bend)) };
+    });
+
+    // the whole fan leaves by one face, the one the middle band reaches, from a short line across the haze's width through
+    // the point it reaches, kept inside the face, so the fan never splits across an edge or leaves from outside the glass
+    // a fan that would leave right beside where it came in, near an edge, is turned toward the glass's middle, every band
+    // by the same amount, until its middle band crosses at least CROSS of glass; a line through the middle always does
+    const middleOf = carry(m, CENTER), toMiddle = unitOf(middleOf.map((v, i) => v - entry.point[i]));
+    // the least turn that does it, found by halving, so the fan moves smoothly as the pyramid turns through such angles
+    const straight = paths.slice();
+    const turn = (k) => straight.map((path) => ({ ...path, d: unitOf(path.d.map((v, i) => v + (toMiddle[i] - v) * k)) }));
+    const crosses = (k) => hit(entry.point, turn(k)[BANDS >> 1].d, world)?.t >= CROSS;
+    let k = 0;
+
+    if (!crosses(0)) {
+      let lo = 0, hi = 1;
+      for (let step = 0; step < 12; step++) { const mid = (lo + hi) / 2; if (crosses(mid)) hi = mid; else lo = mid; }
+      k = hi;
+    }
+
+    paths.splice(0, BANDS, ...turn(k));
+    const middle = hit(entry.point, paths[BANDS >> 1].d, world);
+    if (!middle) return;
+    const tri = world[middle.face], md = paths[BANDS >> 1].d;
+    const normal = md[0] * middle.normal[0] + md[1] * middle.normal[1] + md[2] * middle.normal[2] < 0 ? middle.normal.map((v) => -v) : middle.normal;
+    const flat = cross(normal, cross(md, normal));                          // the middle band's way, laid on the face
+    const across = unitOf(Math.hypot(...flat) > 1e-6 ? flat : cross(normal, Math.abs(normal[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
+
+    // each band crosses the glass to its point on that line as haze that widens and dims as it widens
+    // a band not clearly headed out through the face is tipped until it is, so none refracts back into the glass
+    const crossing = paths.map(({ band, d: way }, i) => {
+      const outward = way[0] * normal[0] + way[1] * normal[1] + way[2] * normal[2];
+      const d = outward >= OUTWARD ? way : unitOf(way.map((v, j) => v + normal[j] * (OUTWARD - outward)));
+      let shift = (i / (BANDS - 1) - 0.5) * HAZE_WIDTH * 0.7, point = along(middle.point, across, shift);
+      for (let k = 0; k < 8 && !inside(point, tri); k++) point = along(middle.point, across, shift *= 0.6);
+      const n = against(normal, d), cos = -(d[0] * n[0] + d[1] * n[1] + d[2] * n[2]);
+      segment(entry.point, point, [0.016, HAZE_WIDTH], bright(GLASS, SHARE * HAZE), bright(GLASS, SHARE * HAZE / (HAZE_WIDTH / 0.016) ** 0.7), 1);
+      return { band, d, n, point, sin: Math.sqrt(Math.max(0, 1 - cos * cos)) };
+    });
+
+    // the light never reflects inside: where a band would meet its face too steeply to leave, every band's index is eased
+    // by one factor until the steepest leaves just short of grazing, so the light always leaves the face it reaches, the
+    // fan keeps its order and spread, and nothing jumps as a turn nears the angle where the glass would trap it
+    const ease = Math.min(1, ...crossing.map(({ band, sin }) => LEAVE / Math.max(1e-6, sin * band.index)));
+
+    // out of the glass the haze turns into each band's color over a short way, then the ray runs on in it; the bands leave
+    // from across the haze's width on the face, in their order, so the fan comes out of the haze and not out of a point, and
+    // the haze glows along the face
+    const ends = crossing.map(({ band, d, n, point: from }) => {
+      const out = vec3Refract(d, n, band.index * ease, [0, 0, 0]);
+      if (!out) return null;
+      const turned = along(from, out, EMERGE);
+      segment(from, turned, 0.012, bright(GLASS, SHARE), bright(band.color, SHARE));
+      segment(turned, along(from, out, 40), 0.012, bright(band.color, SHARE));
+      return from;
+    }).filter(Boolean);
+    if (ends.length > 1) segment(ends[0], ends[ends.length - 1], EXIT_GLOW, bright(GLASS, 0.5), bright(GLASS, 0.5), 1);
+  }
+
+  const LIGHT = 2.3;                                                        // the glass's lights, a soft sheen
+  const CENTER = [0, -0.1, 0], SHELL = 1.55;                                // they stand 0.4 clear of every corner
+
+  // turning: a drag turns the pyramid by hand, any way, and let go it keeps the speed the hand gave it, in both ways,
+  // slowing under FRICTION; a hand that stops before letting go leaves it still, and left alone for a while it eases
+  // into turning on its own at AUTO
+  const AUTO = 0.35, FRICTION = 2.5, FLING = 8, STOPPED = 80;           // rad/s; seconds to lose most of a spin; the
+                                                                         // fastest fling, rad/s; a pause, ms, that drops it
+  const TILT = 1.2;                                                      // the steepest it tips, either way
+  let yaw = 0.5, pitch = 0.15, drag = null, idle = 0, clockTime = 0, spin = 0, tip = 0;
+  canvas.style.touchAction = "none";
+  canvas.style.cursor = "grab";
+  canvas.addEventListener("pointerdown", (e) => {
+    drag = { x: e.clientX, y: e.clientY, at: e.timeStamp };
+    spin = tip = 0;
+    canvas.setPointerCapture(e.pointerId);
+    canvas.style.cursor = "grabbing";
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dx = (e.clientX - drag.x) * 0.01, dy = (e.clientY - drag.y) * 0.01, dt = Math.max(1, e.timeStamp - drag.at) / 1000;
+    const fling = (v) => Math.max(-FLING, Math.min(FLING, v));
+    spin = (spin + fling(dx / dt)) / 2;                                    // the hand's speed, smoothed over its last moves
+    tip = (tip + fling(dy / dt)) / 2;
+    yaw += dx;
+    pitch = Math.max(-TILT, Math.min(TILT, pitch + dy));
+    drag = { x: e.clientX, y: e.clientY, at: e.timeStamp };
+  });
+  const release = (e) => {
+    if (drag && e.timeStamp - drag.at > STOPPED) spin = tip = 0;
+    drag = null; idle = 0; canvas.style.cursor = "grab";
+  };
+  canvas.addEventListener("pointerup", release);
+  canvas.addEventListener("pointercancel", release);
+
+  const pyramid = scene.getEntity("pyramid");
+  pyramid.local.rotation.set(quatFromEuler(yaw, pitch, 0));               // turned from the first frame, before any update runs
+
+  // the glass's lights stand still where the light goes in, crosses and comes out, in the glass's own color: the shine
+  // changes only as the faces turn past them, never in pulses as the laser's path jumps between faces
+  for (const position of [[-SHELL, -0.2, 0.3], CENTER, [SHELL, -0.3, 0.3]]) {
+    lighting.createLight({ color: unit(GLASS), intensity: LIGHT, range: position === CENTER ? 1.4 : SHELL + 1, position });
+  }
+
+  // the air the light travels through: the scene goes offscreen, one pass adds glow, a light field and lit vapor
+  let post = null, postScale = 0, aspect = canvas.width / canvas.height;
+
+  // the bloom chain over the post's default 4-sample scene, on float targets where the browser has them, else on 8-bit ones -> post
+  function bloomPost(scale) {
+    // the chain sizes its passes against the scene, so canvas fractions are divided by the scene's scale; a copy that would
+    // not shrink the image is skipped
+    const fit = (p) => (p.scale === undefined ? p : { ...p, scale: p.scale / scale });   // the last pass draws to the canvas
+    const passes = BLOOM.filter((p) => p.effect !== "copy" || p.scale < scale).map(fit);
+    try { return createPost({ renderer, scale, format: "rgba16f", passes }); } catch { return createPost({ renderer, scale, passes }); }
+  }
+
+  // follow the canvas: the camera's aspect, and a scene drawn at the canvas size, antialiased, down to four million pixels
+  function fit() {
+    if (Math.abs(canvas.width / canvas.height - aspect) > 1e-3) camera.setAspect(aspect = canvas.width / canvas.height);
+    if (backend === "2d") return;
+
+    const scale = Math.min(1, Math.max(0.5, Math.round(Math.sqrt(4e6 / (canvas.width * canvas.height)) * 4) / 4));
+    if (scale === postScale) return;
+    post?.dispose();
+    post = bloomPost(scale);
+    postScale = scale;
+    edges.forEach((_, i) => scene.setVisible("edge-" + i, !post));
+  }
+
+  // the scene fills the window behind the page; #prism shows it alone, the pyramid in the middle
+  const docsView = document.getElementById("docs-view"), page = document.querySelector(".screen");
+  const placeCanvas = () => document.documentElement.classList.toggle("prism-full", location.hash === "#prism");
+
+  // behind the page, the pyramid sits midway between the docs button and the caption under the slot, as large as fits
+  // there: the sphere it turns within, around its pivot, spans the gap less PAD on each side, so no turn ever reaches
+  // the text; the camera widens and slides to put it there, still looking straight ahead, a few degrees off at most
+  const FOV = 50, EYE = [0, 0.35, 4.6], REACH = Math.hypot(0.75, 0.55, 0.75), PAD = 12;
+  const above = document.getElementById("launch-docs"), below = document.querySelector(".caption");
+  let framing = "";
+
+  // the gap the pyramid sits in, and the radius on screen, in pixels, of the sphere it turns within; full when it has the
+  // window to itself -> { top, bottom, w, h, radius, full }
+  function slot() {
+    const top = above.getBoundingClientRect().bottom, bottom = below.getBoundingClientRect().top, w = innerWidth, h = innerHeight;
+    const radius = Math.min((bottom - top) / 2, w / 2) - PAD;
+    return { top, bottom, w, h, radius, full: location.hash === "#prism" || !(radius > 0) };
+  }
+
+  // the camera that puts the pyramid in its slot
+  function frame() {
+    const { top, bottom, w, h, radius, full } = slot();
+    const key = full ? "full" : [top, bottom, w, h].map(Math.round).join();
+    if (key === framing) return;
+    framing = key;
+    if (full) {
+      camera.setFov(FOV);
+      camera.setTarget(EYE);
+    } else {
+      const half = Math.tan(Math.asin(REACH / EYE[2])) * (h / 2) / radius;    // the tangent of half the fov that sizes it so
+      const perUnit = h / 2 / (half * EYE[2]);                                // pixels to a world unit, at the pyramid
+      camera.setFov(Math.atan(half) * 360 / Math.PI);
+      camera.setTarget([0, ((top + bottom) / 2 - h / 2) / perUnit, EYE[2]]); // the pivot at the midpoint
+    }
+
+    // a reframe is a cut, not a motion: this runs in render, after the frame's view was blended, so the camera takes its new
+    // place now, with nothing behind it to blend from
+    camera.beginFrame();
+    camera.update();
+  }
+
+  addEventListener("hashchange", placeCanvas);
+  placeCanvas();
+
+  // where nothing can be drawn, a picture of the same scene stands in for the canvas, its pyramid framed as frame() frames
+  // the live one: the still is #prism at 2560 by 1080, where that sphere spans FILL of the picture's height and its pivot
+  // sits DROP of half that height below the middle, the camera looking straight ahead from above it
+  const STILL = 2560 / 1080, FILL = Math.tan(Math.asin(REACH / EYE[2])) / Math.tan(FOV * Math.PI / 360);
+  const DROP = EYE[1] / (Math.tan(FOV * Math.PI / 360) * EYE[2]);
+  function showStill() {
+    const back = document.createElement("div"), still = new Image();
+    back.id = "cover-still";
+    still.src = "assets/prism.webp";
+    still.alt = "a glass pyramid refracting a ray of light";
+    back.append(still);
+    document.body.prepend(back);
+    canvas.style.display = "none";
+
+    // size and place the picture so its sphere matches the slot
+    const place = () => {
+      const { top, bottom, w, h, radius, full } = slot();
+      const height = full ? h : 2 * radius / FILL, width = height * STILL;
+      const y = full ? 0 : (top + bottom) / 2 - height / 2 * (1 + DROP);
+      Object.assign(still.style, { width: width + "px", height: height + "px", left: (w - width) / 2 + "px", top: y + "px" });
+    };
+    addEventListener("resize", place);
+    addEventListener("hashchange", place);
+    document.fonts.ready.then(place);
+    place();
+  }
+
+  // the frame budget: while frames come slower than 40 a second the canvas draws at a lower resolution, a quarter at a
+  // time down to half; the clock's fixed step keeps the motion the same at any rate, so only sharpness is given up
+  let lastFrame = 0, slowFor = 0, renderScale = 1;
+  function keepPace(now) {
+    const gap = (now - lastFrame) / 1000;
+    lastFrame = now;
+    if (gap > 0.25 || renderScale <= 0.5) return;                            // a hidden tab or the docs, not a slow frame
+    slowFor = gap > 1 / 40 ? slowFor + gap : Math.max(0, slowFor - gap);
+    if (slowFor < 1.5) return;
+    renderScale = renderer.setRenderScale(renderScale - 0.25);
+    slowFor = 0;
+  }
+
+  if (backend === "2d") showStill();
+  else createOrchestrator({
+    world: { camera, scene, lighting },
+    update: (delta) => {
+      idle += delta;
+      clockTime += delta;
+      if (!drag) {
+        const ease = Math.min(1, Math.max(0, (idle - 2.5) / 1.5)), slow = 1 - Math.exp(-delta / FRICTION);
+        spin += (AUTO * ease * ease * (3 - 2 * ease) - spin) * slow;        // toward turning on its own, once left alone
+        tip -= tip * slow;
+        yaw += spin * delta;
+        pitch += tip * delta;
+        if (Math.abs(pitch) > TILT) { pitch = Math.sign(pitch) * TILT; tip = 0; }
+      }
+      pyramid.local.rotation.set(quatFromEuler(yaw, pitch, 0));
+      canvas.dataset.yaw = yaw.toFixed(4);                                  // read by the landing's browser test
+    },
+    render: () => {
+      if (!docsView.hidden) return;                                          // the docs cover the page; nothing to draw under them
+      if (!page.classList.contains("ready")) return;                         // framed against the page as it shows, fonts in
+      keepPace(performance.now());
+      frame();
+      fit();
+      if (post) { trace(); projectSegments(post.targets[0]?.height || canvas.height * postScale); }
+      (post ?? renderer).render(scene.buildDrawList(camera), camera, lighting.getRenderData());
+    },
+  }).start();
+</script>
+</body>
+</html>
