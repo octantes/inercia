@@ -3,8 +3,8 @@
 // it never keeps a counter of its own about a source
 
 // CONTRACT: createMonitor({ ticks?, expose?, signal? }?) -> { add, remove, metrics, diagnostics, counts, onDiagnostic,
-//   report, addToggle, setTicks, setDebug, setOption, addOption, settings, exportOptions, applyOptions, inspect, stats,
-//   dispose, disposed }
+//   onTrace, report, addToggle, setTicks, setDebug, setOption, addOption, settings, exportOptions, applyOptions,
+//   inspect, stats, dispose, disposed }
 
 // RETURNS: inspect() -> { metrics, diagnostics, counts, debug: [{ name, doc, on }], options: [{ source, key, value, doc,
 //   type, min, max, step, unit, group, values, setting }] }
@@ -22,6 +22,8 @@
 // a throwing diagnostic listener is isolated and counted; nothing a source or listener does throws out
 // options lists every live option of every source whose factory declares them and whose api has getOptions
 // setOption goes through the api's own setOptions
+// onTrace hears { source, trace } from every source whose api offers onTrace, the ones added later included; the
+// monitor follows a source's traces only while someone listens, since a source may build them only then
 // debug toggles are registered by name with a get and a set; setDebug never throws, a failing toggle is reported as debug
 // a game adds its own options (addOption) beside the factories'; settings() lists the ones a player changes
 // setting: true marks an option a player would change (render scale, volume), not one a developer tunes (walk speed)
@@ -59,6 +61,7 @@ export function createMonitor(options) {
 
   // what tools hook into
   const listeners = new Set();
+  const tracers = new Set();     // onTrace listeners
   const toggles = new Map();     // name -> { get, set, doc }
   const added = new Map();       // source.key -> a game's own option
 
@@ -109,8 +112,27 @@ export function createMonitor(options) {
       try { off = api.onReport(receive); } catch (error) { own.error("source", error, { source: name }); }
     }
 
-    sources.set(name, { api, off });
+    sources.set(name, { api, off, offTrace: tracers.size ? follow(name, api) : null });
     return name;
+  }
+
+  // hear one source's traces for every trace listener -> unsubscribe | null
+  function follow(name, api) {
+    if (typeof api.onTrace !== "function") return null;
+
+    try {
+      return api.onTrace((trace) => {
+        const heard = [...tracers];
+        relay(() => {
+          for (const fn of heard) {
+            try { fn({ source: name, trace }); } catch { dropped += 1; }
+          }
+        });
+      });
+    } catch (error) {
+      own.error("source", error, { source: name });
+      return null;
+    }
   }
 
   // forget a source and stop hearing it -> boolean
@@ -118,8 +140,11 @@ export function createMonitor(options) {
     const entry = sources.get(name);
     if (!entry) return false;
     try { entry.off?.(); } catch { /* a source that fails to unsubscribe is gone either way */ }
+    try { entry.offTrace?.(); } catch { /* the same for its traces */ }
+
     sources.delete(name);
     statsFailed.delete(name);
+
     return true;
   }
 
@@ -272,6 +297,20 @@ export function createMonitor(options) {
       return () => listeners.delete(fn);
     },
 
+    onTrace(fn) { // hear every trace any source makes, as { source, trace } -> () => void
+      if (typeof fn !== "function") throw new TypeError("a trace listener must be a function");
+      tracers.add(fn);
+      if (tracers.size === 1) for (const [name, entry] of sources) entry.offTrace = follow(name, entry.api);
+
+      return () => {
+        if (!tracers.delete(fn) || tracers.size) return;
+        for (const entry of sources.values()) {
+          try { entry.offTrace?.(); } catch { /* a source that fails to unsubscribe is gone either way */ }
+          entry.offTrace = null;
+        }
+      };
+    },
+
     report: (record) => receive(plain(record)), // push a record from outside a factory
     addToggle,                                  // register a debug toggle
 
@@ -307,6 +346,7 @@ export function createMonitor(options) {
       hook?.monitors.delete(api);
       for (const name of [...sources.keys()]) remove(name);
       listeners.clear();
+      tracers.clear();
       toggles.clear();
       disposed = true;
     },
@@ -364,6 +404,7 @@ defineFactory(createMonitor, {
     "metrics",
     "counts",
     "onDiagnostic",
+    "onTrace",
     "report",
     "addToggle",
     "setTicks",

@@ -193,3 +193,31 @@ test("monitors appear on the inspection hook for tools in the page, unless kept 
   assert.ok(!hook.monitors.has(shown), "disposing takes it off");
   hook.listeners.clear();
 });
+test("onTrace hears every source that traces, later ones too, and follows them only while someone listens", async () => {
+  const { createBehaviours } = await import("../../systems/behavr.js");
+  const { createEvents } = await import("../../services/state/events.js");
+  const events = createEvents();
+  const graph = {
+    nodes: [{ id: "a", type: "on", values: { event: "go" } }, { id: "b", type: "emit", values: { event: "went" } }],
+    wires: [{ from: ["a", "out"], to: ["b", "in"] }],
+  };
+  const first = createBehaviours({ events, graphs: { g: graph } });
+  const monitor = createMonitor();
+  monitor.add("first", first);
+
+  const heard = [];
+  const off = monitor.onTrace((t) => heard.push(t.source + ":" + t.trace.events.map((e) => e.type).join()));
+  const second = createBehaviours({ events, graphs: { g: graph } });
+  monitor.add("second", second);
+
+  events.emit("go", 1);
+  first.tick({}); second.tick({});
+  assert.deepEqual(heard, ["first:go", "second:go"]);
+
+  off();
+  events.emit("go", 2);
+  first.tick({});
+  assert.equal(heard.length, 2, "nothing after the last listener leaves");
+  assert.equal(first.trace().tick, 1, "and the source stops building traces");
+  monitor.dispose();
+});
