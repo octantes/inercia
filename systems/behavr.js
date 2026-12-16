@@ -1,8 +1,8 @@
 // behavr is the behaviour system; runs authored graphs of nodes and wires, one fixed step at a time
 // owns the graphs, the state of their nodes, the event queue, waits, and the node types graphs are made of
 
-// CONTRACT: createBehaviours(options) -> { id, phase, order, tick, setGraph, removeGraph, graphs, check, nodeTypes,
-//   pending, trace, onTrace, snapshot, restore, onReport, reports, dispose, stats }
+// CONTRACT: createBehaviours(options) -> { id, phase, order, tick, setGraph, removeGraph, graphs, known, ports, check,
+//   nodeTypes, pending, trace, onTrace, snapshot, restore, onReport, reports, dispose, stats }
 
 // RETURNS: problem -> { code, message, node?, wire? }
 // RETURNS: event -> { seq, type, payload, at, cause: { graph, node } | null }
@@ -31,6 +31,15 @@
 // a node that throws, or needs a capability this system lacks, is reported as node and the tick goes on
 // snapshot() is plain data when the queued payloads are, and restore(snapshot) resumes the same run
 // a light node finds its light through lighting.getLight, by the id or name the graph gives it
+// a graph is known once taken; setGraph(id, graph, { run: false }) knows it without running it, so it can be used
+// a use node runs a known graph inside its own: its inputs are the used graph's input nodes by name, its outputs its
+// output nodes; each use is its own copy, with its own state, and its on nodes, waits and chance run like any
+// a used graph is laid into the graph using it when that one is taken: its nodes run as "<use>/<node>", nested uses
+// as "<use>/<use>/<node>", so traces, pending and snapshots name them that way
+// taking a graph again retakes every running graph that uses it, keeping their state as setGraph does; a retake that
+// fails is reported as graph and the running version stays; a graph that uses itself, at any depth, is refused
+// a graph using one not known yet is reported as graph and held; it is taken as soon as every graph it uses is known
+// removing a graph leaves the graphs that already laid it in running as they are
 
 import { defineFactory, finishApi, reporter } from "../control/factory.js";
 
@@ -38,6 +47,7 @@ const MAX_QUEUE = 10000;                              // events waiting for the 
 const BUDGET = 10000;                                 // values one graph may deliver in one tick
 const KINDS = ["string", "number", "boolean", "any"];
 const OPS = ["==", "!=", "<", "<=", ">", ">="];
+const SEP = "/";                                      // between a use's id and the ids of the graph it runs
 
 // read a dotted path out of a value; an empty path is the value itself
 function pick(value, path) {
@@ -166,6 +176,27 @@ const BUILTIN = {
     needs: ["store"],
     receive: (port, v, node, out, env) => env.store.set(node.values.key, v),
   },
+  input: {
+    doc: "a named input of this graph: what a use node of it receives on that port arrives here",
+    inputs: [],
+    outputs: ["out"],
+    values: { name: { kind: "string", doc: "the port's name on the use node" } },
+    receive: (port, v, node, out) => out("out", v),
+  },
+  output: {
+    doc: "a named output of this graph: what arrives here leaves a use node of it on that port",
+    inputs: ["in"],
+    outputs: [],
+    values: { name: { kind: "string", doc: "the port's name on the use node" } },
+    receive: (port, v, node, out) => out("out", v),
+  },
+  use: {
+    doc: "runs another graph inside this one; its ports are that graph's input and output nodes",
+    inputs: [],
+    outputs: [],
+    ports: true,
+    values: { graph: { kind: "string", doc: "the id of the graph it runs" } },
+  },
   light: {
     doc: "turns a light on, off or over, or sets its intensity to the number it receives",
     inputs: ["on", "off", "toggle", "intensity"],
@@ -195,7 +226,9 @@ export function createBehaviours(options) {
 
   const report = reporter("behavr");
   const types = { ...BUILTIN };
-  const running = new Map();         // graph id -> { nodes, wires, sources, steppers }
+  const running = new Map();         // graph id -> { nodes, wires, sources, steppers, uses }
+  const known = new Map();           // graph id -> the graph as taken, running or not
+  const held = new Map();            // graph id -> { graph, run }, waiting for graphs it uses
   const subscribed = new Map();      // event type -> unsubscribe
   const env = { events: options.events ?? null, store: options.store ?? null, lighting: options.lighting ?? null, random: null };
 
@@ -237,6 +270,12 @@ export function createBehaviours(options) {
       byId.set(id, node);
       if (!type) { problems.push({ code: "type", node: id, message: `node "${id}" has an unknown type "${node.type}"` }); continue; }
 
+      if (id.includes(SEP)) problems.push({ code: "id", node: id, message: `node id "${id}" may not hold "${SEP}"` });
+
+      if (node.type === "use" && typeof node.values?.graph === "string" && !known.has(node.values.graph)) {
+        problems.push({ code: "use", node: id, message: `node "${id}" uses graph "${node.values.graph}", which is not known` });
+      }
+
       for (const [key, v] of Object.entries(node.values ?? {})) {
         const spec = type.values?.[key];
         if (!spec) problems.push({ code: "value", node: id, message: `node "${id}" has no value "${key}"` });
@@ -261,16 +300,69 @@ export function createBehaviours(options) {
 
       if (!from || !to) { problems.push({ code: "wire", wire: i, message: `wire ${i} joins a node that does not exist` }); continue; }
 
-      if (types[from.type] && !types[from.type].outputs.includes(fromPort)) {
-        problems.push({ code: "wire", wire: i, message: `wire ${i}: node "${fromId}" has no output "${fromPort}"` });
-      }
+      const outs = portsOf(from)?.outputs, ins = portsOf(to)?.inputs;
 
-      if (types[to.type] && !types[to.type].inputs.includes(toPort)) {
-        problems.push({ code: "wire", wire: i, message: `wire ${i}: node "${toId}" has no input "${toPort}"` });
-      }
+      if (outs && !outs.includes(fromPort)) problems.push({ code: "wire", wire: i, message: `wire ${i}: node "${fromId}" has no output "${fromPort}"` });
+
+      if (ins && !ins.includes(toPort)) problems.push({ code: "wire", wire: i, message: `wire ${i}: node "${toId}" has no input "${toPort}"` });
     }
 
     return problems;
+  }
+
+  // a node's ports: its type's, or a use node's from the graph it runs -> { inputs, outputs } | null
+  function portsOf(node) {
+    const type = types[node?.type];
+    if (!type) return null;
+    if (!type.ports) return { inputs: type.inputs, outputs: type.outputs };
+
+    const graph = known.get(node.values?.graph);
+    return graph ? ports(graph) : null;
+  }
+
+  // a graph's own ports, from its input and output nodes, in file order -> { inputs, outputs }
+  function ports(graph) {
+    if (typeof graph === "string") graph = known.get(graph);
+
+    // the distinct names of one kind of port node
+    const names = (type) => [...new Set((graph?.nodes ?? []).filter((n) => n?.type === type && typeof n.values?.name === "string").map((n) => n.values.name))];
+    return { inputs: names("input"), outputs: names("output") };
+  }
+
+  // a graph with every use laid in, under prefixed ids; uses gets every graph it used -> { nodes, wires }
+  function layIn(graph, prefix, stack, uses) {
+    const nodes = [], wires = [];
+    const byId = new Map(graph.nodes.map((n) => [n.id, n]));
+
+    for (const n of graph.nodes) {
+      if (n.type !== "use") { nodes.push({ id: prefix + n.id, type: n.type, values: n.values }); continue; }
+
+      const id = n.values.graph;
+      if (stack.includes(id)) throw new Error(`graph "${stack[0]}" uses itself through ${[...stack.slice(1), id].join(" > ")}`);
+
+      const inner = known.get(id);
+      if (!inner) throw new Error(`graph "${id}" is not known`);
+
+      uses.add(id);
+      const laid = layIn(inner, prefix + n.id + SEP, [...stack, id], uses);
+      nodes.push(...laid.nodes);
+      wires.push(...laid.wires);
+    }
+
+    // a wire end on a use node lands on the input or output nodes of that name inside it
+    const ends = (id, port, kind) => {
+      const n = byId.get(id);
+      if (n?.type !== "use") return [[prefix + id, port]];
+
+      const inner = known.get(n.values.graph);
+      return inner.nodes.filter((m) => m.type === kind && m.values?.name === port).map((m) => [prefix + id + SEP + m.id, kind === "input" ? "in" : "out"]);
+    };
+
+    for (const w of graph.wires ?? []) {
+      for (const from of ends(w.from[0], w.from[1], "output")) for (const to of ends(w.to[0], w.to[1], "input")) wires.push({ from, to });
+    }
+
+    return { nodes, wires };
   }
 
   // a node's values, defaults filled in
@@ -304,23 +396,58 @@ export function createBehaviours(options) {
     queue.push({ seq: ++seq, type, payload, at: ticks, cause });
   }
 
-  // take a graph, or keep the running one when it has problems -> problem[]
-  function setGraph(id, graph) {
+  // take a graph, or keep the running one when it has problems; run: false only makes it known -> problem[]
+  function setGraph(id, graph, opts) {
     if (typeof id !== "string" || id === "") throw new TypeError("setGraph needs a graph id");
     if (disposed) return [];
 
+    const run = opts?.run ?? true;
     const problems = check(graph);
 
     if (problems.length) {
-      const kept = running.has(id) ? "the running version stays" : "not run";
+      const waiting = problems.every((p) => p.code === "use");
+      if (waiting) held.set(id, { graph, run });
+
+      const kept = running.has(id) ? "the running version stays" : waiting ? "held until the graphs it uses are known" : "not run";
       report.warning("graph", `graph "${id}" has ${problems.length} problem(s); ${kept}`, { graph: id, problems });
       return problems;
     }
 
+    const laid = lay(id, graph);
+    if (laid.problems.length) return laid.problems;
+
+    held.delete(id);
+    known.set(id, graph);
+
+    if (run) take(id, laid);
+    else if (running.delete(id)) follow();
+
+    // what uses it is taken again, and what waited for it is tried
+    for (const [other, g] of [...running]) if (other !== id && g.uses.has(id)) retake(other);
+    for (const [other, h] of [...held]) if (h.graph.nodes.some((n) => n?.type === "use" && n.values?.graph === id)) setGraph(other, h.graph, { run: h.run });
+
+    return [];
+  }
+
+  // lay a graph's uses in, or report why it can't be -> { nodes, wires, uses, problems }
+  function lay(id, graph) {
+    const uses = new Set();
+
+    try {
+      return { ...layIn(graph, "", [id], uses), uses, problems: [] };
+    } catch (e) {
+      const problems = [{ code: "use", message: e.message }];
+      report.warning("graph", `graph "${id}" has 1 problem(s); ${running.has(id) ? "the running version stays" : "not run"}`, { graph: id, problems });
+      return { problems };
+    }
+  }
+
+  // run a laid graph, keeping the state of every node whose id and type are unchanged
+  function take(id, laid) {
     const before = running.get(id);
     const nodes = new Map();
 
-    for (const n of graph.nodes) {
+    for (const n of laid.nodes) {
       const type = types[n.type];
       const values = valuesOf(n, type);
       const kept = before?.nodes.get(n.id);
@@ -330,23 +457,39 @@ export function createBehaviours(options) {
 
     const wires = new Map();       // "node\u0000port" -> [[node, port], ...] in file order
 
-    for (const w of graph.wires ?? []) {
+    for (const w of laid.wires) {
       const key = w.from[0] + "\u0000" + w.from[1];
       if (!wires.has(key)) wires.set(key, []);
       wires.get(key).push(w.to);
     }
 
     const all = [...nodes.values()];
-    running.delete(id);
-    running.set(id, { nodes, wires, sources: all.filter((n) => n.type === "on"), steppers: all.filter((n) => types[n.type].step) });
-    follow();
+    const at = [...running.keys()].indexOf(id);
+    const entry = { nodes, wires, sources: all.filter((n) => n.type === "on"), steppers: all.filter((n) => types[n.type].step), uses: laid.uses };
 
-    return [];
+    if (at < 0) running.set(id, entry);
+    else {
+      // a retaken graph keeps its place in the run order
+      const order = [...running];
+      order[at] = [id, entry];
+      running.clear();
+      for (const [k, v] of order) running.set(k, v);
+    }
+
+    follow();
+  }
+
+  // take a running graph again, after a graph it uses changed
+  function retake(id) {
+    const laid = lay(id, known.get(id));
+    if (!laid.problems.length) take(id, laid);
   }
 
   // stop and forget a graph
   function removeGraph(id) {
     running.delete(id);
+    known.delete(id);
+    held.delete(id);
     follow();
   }
 
@@ -488,6 +631,11 @@ export function createBehaviours(options) {
     return [...running.keys()];
   }
 
+  // the ids of every graph taken, running or not -> string[]
+  function knownGraphs() {
+    return [...known.keys()];
+  }
+
   // every node type as plain data, for tools -> { [type]: { doc, inputs, outputs, values, needs } }
   function nodeTypes() {
     const out = {};
@@ -495,7 +643,8 @@ export function createBehaviours(options) {
     for (const [name, t] of Object.entries(types)) {
       const values = {};
       for (const [key, spec] of Object.entries(t.values ?? {})) values[key] = { ...spec, values: spec.values ? [...spec.values] : undefined };
-      out[name] = { doc: t.doc ?? "", inputs: [...t.inputs], outputs: [...t.outputs], values, needs: [...(t.needs ?? [])], builtin: !!BUILTIN[name] };
+      const needs = [...(t.needs ?? [])];
+      out[name] = { doc: t.doc ?? "", inputs: [...t.inputs], outputs: [...t.outputs], values, needs, builtin: !!BUILTIN[name], ports: !!t.ports };
     }
 
     return out;
@@ -547,6 +696,7 @@ export function createBehaviours(options) {
     return { graphs: running.size, nodes, queued: queue.length, ticks };
   }
 
+  for (const [id, graph] of Object.entries(options.library ?? {})) setGraph(id, graph, { run: false });
   for (const [id, graph] of Object.entries(options.graphs ?? {})) setGraph(id, graph);
 
   const api = {
@@ -555,8 +705,10 @@ export function createBehaviours(options) {
     order: 27,                  // after triggers (25) and targeting (26)
     tick,                       // run waits, then the queued events
     setGraph,                   // take a graph by id -> problem[]
-    removeGraph,                // stop a graph
+    removeGraph,                // stop and forget a graph
     graphs,                     // the running graph ids -> string[]
+    known: knownGraphs,         // every taken graph id, running or not -> string[]
+    ports,                      // a graph's input and output names -> { inputs, outputs }
     check,                      // a graph's problems -> problem[]
     nodeTypes,                  // the node types as data -> { [type]: description }
     pending,                    // what comes next -> { queued, waits }
@@ -595,7 +747,12 @@ defineFactory(createBehaviours, {
     graphs: {
       kind: "value",
       type: "object",
-      doc: "graphs to take at creation, by id"
+      doc: "graphs to take and run at creation, by id"
+    },
+    library: {
+      kind: "value",
+      type: "object",
+      doc: "graphs to know at creation without running them, by id, for use nodes"
     },
     nodes: {
       kind: "hook",
@@ -625,6 +782,8 @@ defineFactory(createBehaviours, {
     "setGraph",
     "removeGraph",
     "graphs",
+    "known",
+    "ports",
     "check",
     "nodeTypes",
     "pending",

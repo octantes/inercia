@@ -365,3 +365,107 @@ test("a recorded run replays exactly: the body's path through the triggers gives
   assert.deepEqual(run(replayed), live);
   assert.ok(live.at(-1)[0] >= 3, "the body went through the zone several times");
 });
+
+// a graph that listens for one event and sends it through a used graph to a store key
+const user = (use, key = "out") => ({
+  nodes: [
+    { id: "go", type: "on", values: { event: "go" } },
+    { id: "u", type: "use", values: { graph: use } },
+    { id: "keep", type: "set", values: { key } },
+  ],
+  wires: [{ from: ["go", "out"], to: ["u", "in"] }, { from: ["u", "out"], to: ["keep", "in"] }],
+});
+
+// a graph with one input and one output, counting what passes
+const counting = {
+  nodes: [
+    { id: "i", type: "input", values: { name: "in" } },
+    { id: "c", type: "counter", values: { step: 1 } },
+    { id: "o", type: "output", values: { name: "out" } },
+  ],
+  wires: [{ from: ["i", "out"], to: ["c", "add"] }, { from: ["c", "out"], to: ["o", "in"] }],
+};
+
+test("a use node runs a known graph inside, each use with its own state, its ports the graph's inputs and outputs", async () => {
+  const { createBehaviours } = await import("../../systems/behavr.js");
+  const { createEvents } = await import("../../services/state/events.js");
+  const { createStore } = await import("../../services/state/store.js");
+  const events = createEvents(), store = createStore();
+  const b = createBehaviours({ events, store, library: { count: counting }, graphs: { a: user("count", "a"), b: user("count", "b") } });
+
+  assert.deepEqual(b.graphs(), ["a", "b"]);
+  assert.deepEqual(b.known().sort(), ["a", "b", "count"]);
+  assert.deepEqual(b.ports("count"), { inputs: ["in"], outputs: ["out"] });
+
+  for (let i = 0; i < 3; i++) { events.emit("go", i); b.tick({}); }
+  events.emit("go", 9);
+  b.tick({});
+  assert.equal(store.get("a"), 4);
+  assert.equal(store.get("b"), 4, "each use counts on its own");
+  assert.equal(b.snapshot().graphs.a["u/c"].state.count, 4, "inner nodes are named <use>/<node>");
+
+  // the used graph changes: every user takes it, keeping the count
+  b.setGraph("count", { ...counting, nodes: counting.nodes.map((n) => (n.id === "c" ? { ...n, values: { step: 10 } } : n)) }, { run: false });
+  events.emit("go", 0);
+  b.tick({});
+  assert.equal(store.get("a"), 14);
+
+  // a wire to a port the used graph lacks is a problem
+  const bad = user("count");
+  bad.wires.push({ from: ["go", "out"], to: ["u", "nope"] });
+  assert.equal(b.setGraph("c", bad)[0].code, "wire");
+});
+
+test("a graph waits for the graphs it uses, and one that uses itself is refused", async () => {
+  const { createBehaviours } = await import("../../systems/behavr.js");
+  const { createEvents } = await import("../../services/state/events.js");
+  const { createStore } = await import("../../services/state/store.js");
+  const events = createEvents(), store = createStore();
+  const b = createBehaviours({ events, store });
+  const codes = [];
+  b.onReport((r) => codes.push(r.code));
+
+  assert.equal(b.setGraph("a", user("outer"))[0].code, "use");
+  assert.deepEqual(b.graphs(), [], "held, not run");
+
+  // outer uses count, which is not known either; both land once count arrives
+  const outer = {
+    nodes: [
+      { id: "i", type: "input", values: { name: "in" } },
+      { id: "n", type: "use", values: { graph: "count" } },
+      { id: "o", type: "output", values: { name: "out" } },
+    ],
+    wires: [{ from: ["i", "out"], to: ["n", "in"] }, { from: ["n", "out"], to: ["o", "in"] }] };
+  b.setGraph("outer", outer, { run: false });
+
+  assert.deepEqual(b.graphs(), []);
+  b.setGraph("count", counting, { run: false });
+  assert.deepEqual(b.graphs(), ["a"], "taken as soon as everything it uses is known");
+
+  events.emit("go", 1);
+  b.tick({});
+  assert.equal(store.get("out"), 1, "two levels deep");
+  assert.ok(b.snapshot().graphs.a["u/n/c"], "nested uses are named <use>/<use>/<node>");
+
+  // a cycle at any depth
+  const loop = { nodes: [{ id: "i", type: "input", values: { name: "in" } }, { id: "x", type: "use", values: { graph: "outer" } }], wires: [] };
+  const problems = b.setGraph("count", loop, { run: false });
+  assert.equal(problems[0].code, "use");
+  assert.match(problems[0].message, /uses itself/);
+  events.emit("go", 1);
+  b.tick({});
+  assert.equal(store.get("out"), 2, "the graphs already running are untouched");
+  assert.ok(codes.includes("graph"));
+});
+
+test("the trace names nodes inside a use by their laid-in ids", async () => {
+  const { createBehaviours } = await import("../../systems/behavr.js");
+  const { createEvents } = await import("../../services/state/events.js");
+  const { createStore } = await import("../../services/state/store.js");
+  const events = createEvents();
+  const b = createBehaviours({ events, store: createStore(), library: { count: counting }, graphs: { a: user("count") }, trace: true });
+
+  events.emit("go", 1);
+  b.tick({});
+  assert.deepEqual(b.trace().events[0].graphs[0].fired, [["u/i", "in"], ["u/c", "add"], ["u/o", "in"], ["keep", "in"]]);
+});

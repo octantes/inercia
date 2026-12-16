@@ -505,7 +505,7 @@
       "domain": "control",
       "is": "monitor is where the engine is inspected: it measures every source's stats(), hears every report, lists toggles",
       "owns": "the source list, the diagnostic history and counts, the debug toggles, and the snapshots built from them",
-      "contract": "createMonitor({ ticks?, expose?, signal? }?) -> { add, remove, metrics, diagnostics, counts, onDiagnostic, report, addToggle, setTicks, setDebug, setOption, addOption, settings, exportOptions, applyOptions, inspect, stats, dispose, disposed }",
+      "contract": "createMonitor({ ticks?, expose?, signal? }?) -> { add, remove, metrics, diagnostics, counts, onDiagnostic, onTrace, report, addToggle, setTicks, setDebug, setOption, addOption, settings, exportOptions, applyOptions, inspect, stats, dispose, disposed }",
       "returns": [
         {
           "name": "inspect()",
@@ -525,6 +525,8 @@
         "a throwing diagnostic listener is isolated and counted; nothing a source or listener does throws out",
         "options lists every live option of every source whose factory declares them and whose api has getOptions",
         "setOption goes through the api's own setOptions",
+        "onTrace hears { source, trace } from every source whose api offers onTrace, the ones added later included; the",
+        "monitor follows a source's traces only while someone listens, since a source may build them only then",
         "debug toggles are registered by name with a get and a set; setDebug never throws, a failing toggle is reported as debug",
         "a game adds its own options (addOption) beside the factories'; settings() lists the ones a player changes",
         "setting: true marks an option a player would change (render scale, volume), not one a developer tunes (walk speed)",
@@ -587,6 +589,12 @@
             "name": "onDiagnostic",
             "params": "fn",
             "doc": "hear every diagnostic as it arrives",
+            "returns": "() => void"
+          },
+          {
+            "name": "onTrace",
+            "params": "fn",
+            "doc": "hear every trace any source makes, as { source, trace }",
             "returns": "() => void"
           },
           {
@@ -6528,7 +6536,7 @@
       "domain": "systems",
       "is": "behavr is the behaviour system; runs authored graphs of nodes and wires, one fixed step at a time",
       "owns": "the graphs, the state of their nodes, the event queue, waits, and the node types graphs are made of",
-      "contract": "createBehaviours(options) -> { id, phase, order, tick, setGraph, removeGraph, graphs, check, nodeTypes, pending, trace, onTrace, snapshot, restore, onReport, reports, dispose, stats }",
+      "contract": "createBehaviours(options) -> { id, phase, order, tick, setGraph, removeGraph, graphs, known, ports, check, nodeTypes, pending, trace, onTrace, snapshot, restore, onReport, reports, dispose, stats }",
       "returns": [
         {
           "name": "problem",
@@ -6564,7 +6572,16 @@
         "setGraph on a running id keeps the state of every node whose id and type are unchanged",
         "a node that throws, or needs a capability this system lacks, is reported as node and the tick goes on",
         "snapshot() is plain data when the queued payloads are, and restore(snapshot) resumes the same run",
-        "a light node finds its light through lighting.getLight, by the id or name the graph gives it"
+        "a light node finds its light through lighting.getLight, by the id or name the graph gives it",
+        "a graph is known once taken; setGraph(id, graph, { run: false }) knows it without running it, so it can be used",
+        "a use node runs a known graph inside its own: its inputs are the used graph's input nodes by name, its outputs its",
+        "output nodes; each use is its own copy, with its own state, and its on nodes, waits and chance run like any",
+        "a used graph is laid into the graph using it when that one is taken: its nodes run as \"<use>/<node>\", nested uses",
+        "as \"<use>/<use>/<node>\", so traces, pending and snapshots name them that way",
+        "taking a graph again retakes every running graph that uses it, keeping their state as setGraph does; a retake that",
+        "fails is reported as graph and the running version stays; a graph that uses itself, at any depth, is refused",
+        "a graph using one not known yet is reported as graph and held; it is taken as soon as every graph it uses is known",
+        "removing a graph leaves the graphs that already laid it in running as they are"
       ],
       "notes": [],
       "factory": {
@@ -6590,7 +6607,12 @@
           "graphs": {
             "kind": "value",
             "type": "object",
-            "doc": "graphs to take at creation, by id"
+            "doc": "graphs to take and run at creation, by id"
+          },
+          "library": {
+            "kind": "value",
+            "type": "object",
+            "doc": "graphs to know at creation without running them, by id, for use nodes"
           },
           "nodes": {
             "kind": "hook",
@@ -6630,8 +6652,8 @@
           },
           {
             "name": "setGraph",
-            "params": "id, graph",
-            "doc": "take a graph, or keep the running one when it has problems",
+            "params": "id, graph, opts",
+            "doc": "take a graph, or keep the running one when it has problems; run: false only makes it known",
             "returns": "problem[]"
           },
           {
@@ -6645,6 +6667,18 @@
             "params": "",
             "doc": "the ids of the running graphs, in the order they run",
             "returns": "string[]"
+          },
+          {
+            "name": "known",
+            "params": "",
+            "doc": "the ids of every graph taken, running or not",
+            "returns": "string[]"
+          },
+          {
+            "name": "ports",
+            "params": "graph",
+            "doc": "a graph's own ports, from its input and output nodes, in file order",
+            "returns": "{ inputs, outputs }"
           },
           {
             "name": "check",
