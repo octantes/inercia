@@ -9335,7 +9335,7 @@
       "domain": "systems",
       "is": "trigger is the trigger volume system; fires enter/stay/exit per simulation step",
       "owns": "overlap tracking and filtering",
-      "contract": "createTriggers(options) -> { id, phase, order, tick, createTrigger, removeTrigger, triggers, dispose, stats }",
+      "contract": "createTriggers(options) -> { id, phase, order, tick, createTrigger, removeTrigger, watch, unwatch, triggers, dispose, stats }",
       "returns": [],
       "invariants": [
         "scene/collision/events may be supplied at construction or resolved from world in tick",
@@ -9344,7 +9344,11 @@
         "filters accept a function, tag array, string, or null",
         "the trigger's own entity is excluded from candidates",
         "exit does not fire for an entity that has already been removed",
-        "events use \"trigger:enter\", \"trigger:stay\", and \"trigger:exit\"",
+        "events use \"trigger:enter\", \"trigger:stay\", and \"trigger:exit\", with { trigger, name, entity } as payload",
+        "a trigger sits on its entity, or at a fixed position when it has none; a size makes it a box there instead of a sphere",
+        "a box holds what its centre point is inside of; a sphere, what overlaps it (scene boxes through collision, else centres)",
+        "watched bodies ({ position, tags? }, a character's body) are tested by their position and reported by the name they",
+        "were watched under; they enter and exit like entities, and leave silently when unwatched",
         "system props: phase \"update\", order 25 (after physics and camera)",
         "dispose clears every trigger",
         "trigger volumes fire enter/stay/exit once per transition, using collision.overlapSphere or a distance fallback"
@@ -9393,6 +9397,18 @@
             "name": "removeTrigger",
             "params": "idOrHandle",
             "doc": "remove a trigger and clear its active set",
+            "returns": null
+          },
+          {
+            "name": "watch",
+            "params": "name, body",
+            "doc": "test a body under a name: anything with a position array",
+            "returns": null
+          },
+          {
+            "name": "unwatch",
+            "params": "name",
+            "doc": "stop testing a body; it leaves every trigger silently",
             "returns": null
           },
           {

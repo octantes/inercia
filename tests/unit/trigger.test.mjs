@@ -130,3 +130,40 @@ test("system props place it after physics", () => {
   assert.equal(triggers.phase, "update");
   assert.equal(triggers.order, 25);
 });
+test("a box at a fixed position fires for a watched body, by the names of both", () => {
+  const emitted = [];
+  const events = { emit: (type, payload) => emitted.push([type, payload.name, payload.entity]) };
+  const triggers = createTriggers({ scene: makeScene(), events });
+  const body = { position: [5, 0, 5] };
+
+  triggers.createTrigger({ name: "door", position: [0, 1, 0], size: [2, 2, 2] });
+  triggers.watch("player", body);
+  triggers.tick({}, {});
+  assert.deepEqual(emitted, []);
+
+  body.position = [0.5, 0.2, -0.8];
+  triggers.tick({}, {});
+  triggers.tick({}, {});
+  body.position = [0, 0, 3];
+  triggers.tick({}, {});
+  assert.deepEqual(emitted, [["trigger:enter", "door", "player"], ["trigger:stay", "door", "player"], ["trigger:exit", "door", "player"]]);
+});
+
+test("a sphere at a fixed position holds entity centres without collision; unwatch leaves silently", () => {
+  const emitted = [];
+  const scene = makeScene();
+  const triggers = createTriggers({ scene, events: { emit: (type, p) => emitted.push([type, p.entity]) } });
+
+  scene.add(makeEntity("crate", 0.5, 0, 0));
+  scene.add(makeEntity("far", 9, 0, 0));
+  triggers.createTrigger({ position: [0, 0, 0], radius: 1 });
+  triggers.watch("player", { position: [0, 0, 0.5] });
+  triggers.tick({}, {});
+  triggers.unwatch("player");
+  triggers.tick({}, {});
+
+  assert.deepEqual(emitted, [["trigger:enter", "crate"], ["trigger:enter", "player"], ["trigger:stay", "crate"]]);
+  assert.throws(() => triggers.watch("", { position: [0, 0, 0] }), TypeError);
+  assert.throws(() => triggers.watch("x", {}), TypeError);
+  assert.throws(() => triggers.createTrigger({ size: [1, "a", 1] }), TypeError);
+});
