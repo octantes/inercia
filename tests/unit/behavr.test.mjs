@@ -274,3 +274,94 @@ test("lights are found by the name they were created with", () => {
   assert.equal(lighting.getLight("nope"), null);
   assert.equal(c.name, null);
 });
+test("each event carries a seq, the tick it was queued in and its cause; pending shows what comes next", () => {
+  const { b, events, tick } = rig();
+  b.setGraph("relay", {
+    nodes: [{ id: "ping", type: "on", values: { event: "ping" } }, { id: "pong", type: "emit", values: { event: "pong" } },
+      { id: "late", type: "wait", values: { ticks: 2 } }, { id: "heard", type: "on", values: { event: "pong" } }],
+    wires: [{ from: ["ping", "out"], to: ["pong", "in"] }, { from: ["ping", "out"], to: ["late", "in"] }],
+  });
+
+  events.emit("ping", 1);
+  assert.deepEqual(b.pending().queued, [{ seq: 1, type: "ping", at: 0, cause: null }]);
+  tick();
+  assert.deepEqual(b.pending().queued, [{ seq: 2, type: "pong", at: 1, cause: { graph: "relay", node: "pong" } }]);
+  assert.deepEqual(b.pending().waits, [{ graph: "relay", node: "late", left: [2] }]);
+});
+
+test("a trace names every event, the nodes it reached in arrival order, and the queue it leaves; it never feeds the bus", () => {
+  const { b, events, tick } = rig();
+  const traces = [];
+  b.setGraph("g", {
+    nodes: [{ id: "go", type: "on", values: { event: "go" } }, { id: "split", type: "compare", values: { to: 1 } },
+      { id: "out", type: "emit", values: { event: "done" } }, { id: "keep", type: "set", values: { key: "k" } },
+      { id: "after", type: "on", values: { event: "done" } }],
+    wires: [{ from: ["go", "out"], to: ["split", "in"] }, { from: ["split", "yes"], to: ["out", "in"] }, { from: ["split", "no"], to: ["keep", "in"] }],
+  });
+  assert.equal(b.trace(), null, "no trace is built while nobody listens");
+
+  const off = b.onTrace((t) => traces.push(t));
+
+  let busy = 0;
+  events.on("done", () => busy++);
+  events.emit("go", 1);
+  tick();
+  off();
+  tick();
+
+  assert.equal(traces.length, 1);
+  assert.deepEqual(traces[0].events, [{ seq: 1, type: "go", at: 0, cause: null, graphs: [{ graph: "g", fired: [["split", "in"], ["out", "in"]] }] }]);
+  assert.deepEqual(traces[0].next, [{ seq: 2, type: "done", at: 1, cause: { graph: "g", node: "out" } }]);
+  assert.equal(busy, 1, "only the graph's own emit reached the bus");
+  assert.doesNotThrow(() => JSON.stringify(traces[0]));
+});
+
+test("a full queue drops events, counts them, and reports overload once per tick", () => {
+  const { b, events, tick } = rig({ trace: true });
+  b.setGraph("g", { nodes: [{ id: "x", type: "on", values: { event: "x" } }], wires: [] });
+
+  for (let i = 0; i < 10005; i++) events.emit("x", i);
+  tick();
+  assert.equal(b.reports.filter((r) => r.code === "overload").length, 1);
+  assert.equal(b.trace().dropped, 5);
+  assert.equal(b.trace().events.length, 10000);
+});
+
+test("a recorded run replays exactly: the body's path through the triggers gives the same ticks of behaviour", async () => {
+  const { createTriggers } = await import("../../systems/trigger.js");
+  const { createReplay } = await import("../../services/devtls/replay.js");
+  const graph = {
+    nodes: [{ id: "in", type: "on", values: { event: "trigger:enter" } }, { id: "out", type: "on", values: { event: "trigger:exit" } },
+      { id: "visits", type: "counter" }, { id: "coin", type: "chance", values: { p: 0.5 } }, { id: "keep", type: "set", values: { key: "visits" } },
+      { id: "lamp", type: "light", values: { light: "lamp" } }],
+    wires: [{ from: ["in", "out"], to: ["visits", "add"] }, { from: ["visits", "out"], to: ["keep", "in"] }, { from: ["out", "out"], to: ["coin", "in"] },
+      { from: ["coin", "yes"], to: ["lamp", "toggle"] }],
+  };
+
+  // one world, driven tick by tick from body positions -> every tick's store and lamp
+  const run = (path) => {
+    const events = createEvents(), store = createStore(), lighting = createLighting(), random = createRandom({ seed: 3 });
+    const lamp = lighting.createLight({ name: "lamp" });
+    const triggers = createTriggers({ events });
+    const b = createBehaviours({ events, store, lighting, graphs: { g: graph } });
+    const body = { position: [0, 0, 0] };
+    triggers.createTrigger({ name: "zone", position: [0, 0, 0], size: [2, 2, 2] });
+    triggers.watch("player", body);
+
+    return path.map((p) => { body.position = p; triggers.tick({}, {}); b.tick({ random }, {}); return [store.get("visits") ?? 0, lamp.visible]; });
+  };
+
+  const recorder = createReplay();
+  recorder.startRecording();
+  const path = Array.from({ length: 120 }, (_, i) => [Math.sin(i / 6) * 3, 0, 0]);
+  path.forEach((p, i) => recorder.recordFrame({ body: p }, i / 60));
+  recorder.stopRecording();
+
+  const player = createReplay();
+  assert.equal(player.deserialize(JSON.parse(JSON.stringify(recorder.serialize()))).ok, true);
+  const replayed = Array.from({ length: 120 }, (_, i) => player.sample(i / 60).body);
+
+  const live = run(path);
+  assert.deepEqual(run(replayed), live);
+  assert.ok(live.at(-1)[0] >= 3, "the body went through the zone several times");
+});

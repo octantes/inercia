@@ -2,9 +2,12 @@
 // owns the graphs, the state of their nodes, the event queue, waits, and the node types graphs are made of
 
 // CONTRACT: createBehaviours(options) -> { id, phase, order, tick, setGraph, removeGraph, graphs, check, nodeTypes,
-//   snapshot, restore, onReport, reports, dispose, stats }
+//   pending, trace, onTrace, snapshot, restore, onReport, reports, dispose, stats }
 
 // RETURNS: problem -> { code, message, node?, wire? }
+// RETURNS: event -> { seq, type, payload, at, cause: { graph, node } | null }
+// RETURNS: trace -> { tick, waits: [{ graph, fired }], events: [{ seq, type, at, cause, graphs: [{ graph, fired }] }],
+//   next: [{ seq, type, at, cause }], dropped }; fired is [[node, port], ...] in the order values arrived
 
 // INVARIANTS
 // a graph is data and never holds code: { nodes: [{ id, type, values }], wires: [{ from: [node, port], to: [node, port] }] }
@@ -15,6 +18,13 @@
 // values travel wires breadth first in file order, within the tick that sent them
 // time is counted in ticks and chance is ctx.random: two runs with one seed and the same events run the same
 // a tick delivers at most 10000 values per graph; past that the graph stops for the tick and reports overload
+// the queue holds at most 10000 events; one past that is dropped, counted, and reported as overload once per tick
+// every queued event gets the next seq, the tick it was queued in (at), and its cause: the graph and node whose emit
+// sent it, or null for one from outside; seq never repeats within a run, snapshots included
+// pending() is what the next tick will deliver, in order, and every wait still counting down: what comes next
+// a trace of each tick (the waits, every event with the nodes it reached in arrival order, the queue it leaves) goes
+// to onTrace listeners after the tick; it is built only while one listens or options.trace is set
+// inspection never feeds back: nothing about a tick is emitted on the bus, so graphs never react to their own bookkeeping
 // setGraph never throws on authored data: a graph with problems is reported as graph and not taken, and the version
 // already running keeps running
 // setGraph on a running id keeps the state of every node whose id and type are unchanged
@@ -24,6 +34,7 @@
 
 import { defineFactory, finishApi, reporter } from "../control/factory.js";
 
+const MAX_QUEUE = 10000;                              // events waiting for the next tick
 const BUDGET = 10000;                                 // values one graph may deliver in one tick
 const KINDS = ["string", "number", "boolean", "any"];
 const OPS = ["==", "!=", "<", "<=", ">", ">="];
@@ -124,6 +135,7 @@ const BUILTIN = {
 
       node.state.pending.push({ left: Math.floor(node.values.ticks), value: v });
     },
+    pending: (node) => node.state.pending.map((p) => p.left),
     step: (node, out) => {
       const due = [];
 
@@ -187,8 +199,14 @@ export function createBehaviours(options) {
   const subscribed = new Map();      // event type -> unsubscribe
   const env = { events: options.events ?? null, store: options.store ?? null, lighting: options.lighting ?? null, random: null };
 
-  let queue = [];                    // [type, payload] emitted since the last tick
+  const tracers = new Set();
+
+  let queue = [];                    // events emitted since the last tick
+  let seq = 0;                       // the last event number given
   let ticks = 0;
+  let cause = null;                  // the node running right now, for events it emits
+  let dropped = 0;                   // events refused this tick, the queue being full
+  let last = null;                   // the last tick's trace
   let disposed = false;
 
   // the game's node types, kept apart from the built-ins
@@ -272,8 +290,18 @@ export function createBehaviours(options) {
     if (!env.events) return;
 
     for (const type of wanted) {
-      if (!subscribed.has(type)) subscribed.set(type, env.events.on(type, (payload) => { queue.push([type, payload]); }));
+      if (!subscribed.has(type)) subscribed.set(type, env.events.on(type, (payload) => enqueue(type, payload)));
     }
+  }
+
+  // queue one event for the next tick, numbered and with its cause, unless the queue is full
+  function enqueue(type, payload) {
+    if (queue.length >= MAX_QUEUE) {
+      if (dropped++ === 0) report.warning("overload", `more than ${MAX_QUEUE} events queued for one tick; the rest are dropped`, { type });
+      return;
+    }
+
+    queue.push({ seq: ++seq, type, payload, at: ticks, cause });
   }
 
   // take a graph, or keep the running one when it has problems -> problem[]
@@ -322,8 +350,8 @@ export function createBehaviours(options) {
     follow();
   }
 
-  // run one graph's cascade from a set of first sends, breadth first, within the budget
-  function cascade(graphId, g, first) {
+  // run one graph's cascade from a set of first sends, breadth first, within the budget; fired gets every arrival
+  function cascade(graphId, g, first, fired) {
     const fifo = [];
 
     let sent = 0;
@@ -345,6 +373,9 @@ export function createBehaviours(options) {
       const node = g.nodes.get(toId);
       const type = types[node.type];
 
+      fired?.push([toId, port]);
+      cause = { graph: graphId, node: toId };
+
       try {
         const missing = (type.needs ?? []).find((need) => !env[need]);
         if (missing) throw new Error(`node "${toId}" needs ${missing}, and this system has none`);
@@ -352,6 +383,8 @@ export function createBehaviours(options) {
         type.receive?.(port, v, node, (p, value) => out(toId, p, value), env);
       } catch (e) {
         report.error("node", e, { graph: graphId, node: toId, type: node.type });
+      } finally {
+        cause = null;
       }
     }
 
@@ -368,8 +401,14 @@ export function createBehaviours(options) {
     if (subscribed.size === 0) follow();
     ticks++;
 
+    const record = tracers.size || options.trace ? { tick: ticks, waits: [], events: [], next: [], dropped } : null;
+    dropped = 0;
+
+    // waits count down first
     for (const [id, g] of running) {
       if (g.steppers.length === 0) continue;
+
+      const fired = record ? [] : null;
 
       cascade(id, g, (out) => {
         for (const node of g.steppers) {
@@ -379,18 +418,69 @@ export function createBehaviours(options) {
             report.error("node", e, { graph: id, node: node.id, type: node.type });
           }
         }
-      });
+      }, fired);
+
+      if (fired?.length) record.waits.push({ graph: id, fired });
     }
 
+    // then everything queued before this tick, in arrival order; what this tick emits waits for the next
     const due = queue;
     queue = [];
 
-    for (const [type, payload] of due) {
+    for (const event of due) {
+      const entry = record ? { seq: event.seq, type: event.type, at: event.at, cause: event.cause, graphs: [] } : null;
+
       for (const [id, g] of running) {
-        const listening = g.sources.filter((n) => n.values.event === type);
-        if (listening.length) cascade(id, g, (out) => { for (const node of listening) out(node.id, "out", payload); });
+        const listening = g.sources.filter((n) => n.values.event === event.type);
+        if (listening.length === 0) continue;
+
+        const fired = entry ? [] : null;
+        cascade(id, g, (out) => { for (const node of listening) out(node.id, "out", event.payload); }, fired);
+        entry?.graphs.push({ graph: id, fired });
+      }
+
+      record?.events.push(entry);
+    }
+
+    if (!record) return;
+
+    record.next = upcoming();
+    last = record;
+
+    for (const fn of [...tracers]) {
+      try { fn(record); } catch (e) { report.error("hook", e, { hook: "onTrace" }); }
+    }
+  }
+
+  // the queued events, without their payloads, in delivery order
+  function upcoming() {
+    return queue.map((e) => ({ seq: e.seq, type: e.type, at: e.at, cause: e.cause }));
+  }
+
+  // what the next tick delivers and every wait still counting down -> { queued, waits }
+  function pending() {
+    const waits = [];
+
+    for (const [id, g] of running) {
+      for (const node of g.nodes.values()) {
+        const left = types[node.type].pending?.(node);
+        if (left?.length) waits.push({ graph: id, node: node.id, left });
       }
     }
+
+    return { queued: upcoming(), waits };
+  }
+
+  // the last tick's trace, when tracing -> trace | null
+  function trace() {
+    return last;
+  }
+
+  // hear every tick's trace -> () => void
+  function onTrace(fn) {
+    if (typeof fn !== "function") throw new TypeError("onTrace needs a listener function");
+    tracers.add(fn);
+    return () => { tracers.delete(fn); };
   }
 
   // the ids of the running graphs, in the order they run -> string[]
@@ -411,9 +501,9 @@ export function createBehaviours(options) {
     return out;
   }
 
-  // the run as data: ticks, the queue, and every node's state -> { ticks, queue, graphs }
+  // the run as data: ticks, the event count, the queue, and every node's state -> { ticks, seq, queue, graphs }
   function snapshot() {
-    const out = { ticks, queue: structuredClone(queue), graphs: {} };
+    const out = { ticks, seq, queue: structuredClone(queue), graphs: {} };
 
     for (const [id, g] of running) {
       out.graphs[id] = {};
@@ -428,7 +518,8 @@ export function createBehaviours(options) {
     if (!snap || typeof snap !== "object") throw new TypeError("restore needs a snapshot");
 
     ticks = Number.isFinite(snap.ticks) ? snap.ticks : ticks;
-    queue = Array.isArray(snap.queue) ? structuredClone(snap.queue) : [];
+    seq = Number.isFinite(snap.seq) ? Math.max(seq, snap.seq) : seq;
+    queue = Array.isArray(snap.queue) ? structuredClone(snap.queue).filter((e) => e && typeof e.type === "string") : [];
 
     for (const [id, nodes] of Object.entries(snap.graphs ?? {})) {
       const g = running.get(id);
@@ -468,6 +559,9 @@ export function createBehaviours(options) {
     graphs,                     // the running graph ids -> string[]
     check,                      // a graph's problems -> problem[]
     nodeTypes,                  // the node types as data -> { [type]: description }
+    pending,                    // what comes next -> { queued, waits }
+    trace,                      // the last tick's trace -> trace | null
+    onTrace,                    // hear each tick's trace -> () => void
     snapshot,                   // the run as data -> { ticks, queue, graphs }
     restore,                    // resume from a snapshot
     dispose,                    // stop and leave the bus
@@ -507,6 +601,12 @@ defineFactory(createBehaviours, {
       kind: "hook",
       doc: "extra node types by name, each { doc, inputs, outputs, values, needs?, start?, receive?, step? }"
     },
+    trace: {
+      kind: "value",
+      type: "boolean",
+      default: false,
+      doc: "build every tick's trace even with no onTrace listener, for trace()"
+    },
     id: {
       kind: "value",
       type: "string",
@@ -527,6 +627,9 @@ defineFactory(createBehaviours, {
     "graphs",
     "check",
     "nodeTypes",
+    "pending",
+    "trace",
+    "onTrace",
     "snapshot",
     "restore",
     "dispose",
@@ -542,7 +645,8 @@ defineFactory(createBehaviours, {
   reports: [
     "graph",
     "overload",
-    "node"
+    "node",
+    "hook"
   ],
   system: {
     phase: "update",

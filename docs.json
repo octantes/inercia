@@ -6528,11 +6528,19 @@
       "domain": "systems",
       "is": "behavr is the behaviour system; runs authored graphs of nodes and wires, one fixed step at a time",
       "owns": "the graphs, the state of their nodes, the event queue, waits, and the node types graphs are made of",
-      "contract": "createBehaviours(options) -> { id, phase, order, tick, setGraph, removeGraph, graphs, check, nodeTypes, snapshot, restore, onReport, reports, dispose, stats }",
+      "contract": "createBehaviours(options) -> { id, phase, order, tick, setGraph, removeGraph, graphs, check, nodeTypes, pending, trace, onTrace, snapshot, restore, onReport, reports, dispose, stats }",
       "returns": [
         {
           "name": "problem",
           "shape": "{ code, message, node?, wire? }"
+        },
+        {
+          "name": "event",
+          "shape": "{ seq, type, payload, at, cause: { graph, node } | null }"
+        },
+        {
+          "name": "trace",
+          "shape": "{ tick, waits: [{ graph, fired }], events: [{ seq, type, at, cause, graphs: [{ graph, fired }] }], next: [{ seq, type, at, cause }], dropped }; fired is [[node, port], ...] in the order values arrived"
         }
       ],
       "invariants": [
@@ -6544,6 +6552,13 @@
         "values travel wires breadth first in file order, within the tick that sent them",
         "time is counted in ticks and chance is ctx.random: two runs with one seed and the same events run the same",
         "a tick delivers at most 10000 values per graph; past that the graph stops for the tick and reports overload",
+        "the queue holds at most 10000 events; one past that is dropped, counted, and reported as overload once per tick",
+        "every queued event gets the next seq, the tick it was queued in (at), and its cause: the graph and node whose emit",
+        "sent it, or null for one from outside; seq never repeats within a run, snapshots included",
+        "pending() is what the next tick will deliver, in order, and every wait still counting down: what comes next",
+        "a trace of each tick (the waits, every event with the nodes it reached in arrival order, the queue it leaves) goes",
+        "to onTrace listeners after the tick; it is built only while one listens or options.trace is set",
+        "inspection never feeds back: nothing about a tick is emitted on the bus, so graphs never react to their own bookkeeping",
         "setGraph never throws on authored data: a graph with problems is reported as graph and not taken, and the version",
         "already running keeps running",
         "setGraph on a running id keeps the state of every node whose id and type are unchanged",
@@ -6580,6 +6595,12 @@
           "nodes": {
             "kind": "hook",
             "doc": "extra node types by name, each { doc, inputs, outputs, values, needs?, start?, receive?, step? }"
+          },
+          "trace": {
+            "kind": "value",
+            "type": "boolean",
+            "default": false,
+            "doc": "build every tick's trace even with no onTrace listener, for trace()"
           },
           "id": {
             "kind": "value",
@@ -6638,10 +6659,28 @@
             "returns": "{ [type]: { doc, inputs, outputs, values, needs } }"
           },
           {
+            "name": "pending",
+            "params": "",
+            "doc": "what the next tick delivers and every wait still counting down",
+            "returns": "{ queued, waits }"
+          },
+          {
+            "name": "trace",
+            "params": "",
+            "doc": "the last tick's trace, when tracing",
+            "returns": "trace | null"
+          },
+          {
+            "name": "onTrace",
+            "params": "fn",
+            "doc": "hear every tick's trace",
+            "returns": "() => void"
+          },
+          {
             "name": "snapshot",
             "params": "",
-            "doc": "the run as data: ticks, the queue, and every node's state",
-            "returns": "{ ticks, queue, graphs }"
+            "doc": "the run as data: ticks, the event count, the queue, and every node's state",
+            "returns": "{ ticks, seq, queue, graphs }"
           },
           {
             "name": "restore",
@@ -6688,7 +6727,8 @@
         "reports": [
           "graph",
           "overload",
-          "node"
+          "node",
+          "hook"
         ],
         "system": {
           "phase": "update",
@@ -9335,12 +9375,21 @@
       "domain": "systems",
       "is": "trigger is the trigger volume system; fires enter/stay/exit per simulation step",
       "owns": "overlap tracking and filtering",
-      "contract": "createTriggers(options) -> { id, phase, order, tick, createTrigger, removeTrigger, watch, unwatch, triggers, dispose, stats }",
+      "contract": "createTriggers(options) -> { id, phase, order, tick, createTrigger, removeTrigger, watch, unwatch, triggers, onReport, reports, dispose, stats }",
       "returns": [],
       "invariants": [
         "scene/collision/events may be supplied at construction or resolved from world in tick",
         "createTrigger returns a handle; removeTrigger clears active state and marks it disposed",
         "tick diffs current overlaps against the active set and fires enter/stay/exit once each",
+        "tick works in two passes: every trigger finds what it holds against the same world, then events fire, so a hook",
+        "that moves something or adds a trigger changes the next tick, never the rest of this one",
+        "events fire in a fixed order: every exit of the tick, then every enter, then every stay; within each, triggers in",
+        "creation order, and what they hold in scene order, then watched bodies in watch order; exits in the order they entered",
+        "a trigger removed or a body unwatched during a tick fires nothing more that tick",
+        "a filter, hook or emit that throws is reported as hook, counts as no match for a filter, and the tick goes on",
+        "a radius must be a finite number above 0, a size three; anything else is a TypeError at createTrigger",
+        "a watched body whose position is not three finite numbers holds nothing and is reported as body, once until it is",
+        "body names and entity ids share one space: a body watched under an entity's id is reported as body",
         "filters accept a function, tag array, string, or null",
         "the trigger's own entity is excluded from candidates",
         "exit does not fire for an entity that has already been removed",
@@ -9385,7 +9434,7 @@
           {
             "name": "tick",
             "params": "ctx, world",
-            "doc": "diff current overlaps and fire enter/stay/exit",
+            "doc": "find what every trigger holds against one world, then fire every exit, every enter, every stay",
             "returns": null
           },
           {
@@ -9411,6 +9460,13 @@
             "params": "name",
             "doc": "stop testing a body; it leaves every trigger silently",
             "returns": null
+          },
+          {
+            "name": "onReport",
+            "shared": true,
+            "params": "listener",
+            "doc": "hear this factory's reports",
+            "returns": "() => void"
           },
           {
             "name": "dispose",
@@ -9443,6 +9499,10 @@
             "doc": ""
           },
           {
+            "name": "reports",
+            "doc": ""
+          },
+          {
             "name": "disposed",
             "doc": ""
           }
@@ -9452,7 +9512,10 @@
           "trigger:stay",
           "trigger:exit"
         ],
-        "reports": [],
+        "reports": [
+          "hook",
+          "body"
+        ],
         "system": {
           "phase": "update",
           "order": 25
