@@ -12,6 +12,7 @@
 // maxLights caps point and spot light counts
 // setAmbient(color, intensity) and setDirectional(direction, color, intensity) set global lights
 // createLight({ type, ... }) creates point or spot lights (type defaults to "point")
+// a light created with a name is found by it: getLight takes the numeric id or that name
 // attachLight mirrors camera attachment: world in tick(), renderWorld in getRenderData()
 // renderer integration: renderer.render(drawList, camera, lights) accepts getRenderData() output
 
@@ -118,6 +119,7 @@ export function createLighting(options) {
         outerAngle: (props.outerAngle !== undefined && props.outerAngle > (props.innerAngle ?? Math.PI / 6))
           ? props.outerAngle : (props.innerAngle ?? Math.PI / 6) + 1e-6,
         visible: props.visible ?? true,
+        name: typeof props.name === "string" && props.name !== "" ? props.name : null,
         parent: null,
         localOffset: null,
       };
@@ -130,6 +132,7 @@ export function createLighting(options) {
         intensity: props.intensity ?? 1,
         range: Math.max(1e-6, props.range ?? 10),
         visible: props.visible ?? true,
+        name: typeof props.name === "string" && props.name !== "" ? props.name : null,
         parent: null,
         localOffset: null,
       };
@@ -145,9 +148,12 @@ export function createLighting(options) {
     return light;
   }
 
-  // get light by id -> light | null
+  // get a light by its id, or by the name it was created with -> light | null
   function getLight(lightId) {
-    return lights.get(lightId) ?? null;
+    if (typeof lightId !== "string") return lights.get(lightId) ?? null;
+
+    for (const light of lights.values()) if (light.name === lightId) return light;
+    return null;
   }
 
   // remove a light
@@ -417,7 +423,7 @@ export function createLighting(options) {
     setAmbient,      // set ambient fill
     setDirectional,  // set directional key light
     createLight,     // create point or spot light
-    getLight,        // get light by id
+    getLight,        // get a light by id or name
     removeLight,     // remove a light
     attachLight,     // attach light to entity
     detachLight,     // detach from entity
