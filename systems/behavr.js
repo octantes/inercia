@@ -7,7 +7,8 @@
 // RETURNS: problem -> { code, message, node?, wire? }
 // RETURNS: event -> { seq, type, payload, at, cause: { graph, node } | null }
 // RETURNS: trace -> { tick, waits: [{ graph, fired }], events: [{ seq, type, at, cause, graphs: [{ graph, fired }] }],
-//   next: [{ seq, type, at, cause }], dropped }; fired is [[node, port], ...] in the order values arrived
+//   next: [{ seq, type, at, cause }], dropped }; fired is [[node, port], ...] in the order values arrived, each on
+//   node that sent the event first, with port null
 
 // INVARIANTS
 // a graph is data and never holds code: { nodes: [{ id, type, values }], wires: [{ from: [node, port], to: [node, port] }] }
@@ -578,7 +579,13 @@ export function createBehaviours(options) {
         if (listening.length === 0) continue;
 
         const fired = entry ? [] : null;
-        cascade(id, g, (out) => { for (const node of listening) out(node.id, "out", event.payload); }, fired);
+
+        cascade(id, g, (out) => {
+          for (const node of listening) {
+            fired?.push([node.id, null]);
+            out(node.id, "out", event.payload);
+          }
+        }, fired);
         entry?.graphs.push({ graph: id, fired });
       }
 

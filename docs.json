@@ -6548,7 +6548,7 @@
         },
         {
           "name": "trace",
-          "shape": "{ tick, waits: [{ graph, fired }], events: [{ seq, type, at, cause, graphs: [{ graph, fired }] }], next: [{ seq, type, at, cause }], dropped }; fired is [[node, port], ...] in the order values arrived"
+          "shape": "{ tick, waits: [{ graph, fired }], events: [{ seq, type, at, cause, graphs: [{ graph, fired }] }], next: [{ seq, type, at, cause }], dropped }; fired is [[node, port], ...] in the order values arrived, each on node that sent the event first, with port null"
         }
       ],
       "invariants": [

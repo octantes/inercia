@@ -310,7 +310,7 @@ test("a trace names every event, the nodes it reached in arrival order, and the 
   tick();
 
   assert.equal(traces.length, 1);
-  assert.deepEqual(traces[0].events, [{ seq: 1, type: "go", at: 0, cause: null, graphs: [{ graph: "g", fired: [["split", "in"], ["out", "in"]] }] }]);
+  assert.deepEqual(traces[0].events, [{ seq: 1, type: "go", at: 0, cause: null, graphs: [{ graph: "g", fired: [["go", null], ["split", "in"], ["out", "in"]] }] }]);
   assert.deepEqual(traces[0].next, [{ seq: 2, type: "done", at: 1, cause: { graph: "g", node: "out" } }]);
   assert.equal(busy, 1, "only the graph's own emit reached the bus");
   assert.doesNotThrow(() => JSON.stringify(traces[0]));
@@ -467,5 +467,5 @@ test("the trace names nodes inside a use by their laid-in ids", async () => {
 
   events.emit("go", 1);
   b.tick({});
-  assert.deepEqual(b.trace().events[0].graphs[0].fired, [["u/i", "in"], ["u/c", "add"], ["u/o", "in"], ["keep", "in"]]);
+  assert.deepEqual(b.trace().events[0].graphs[0].fired, [["go", null], ["u/i", "in"], ["u/c", "add"], ["u/o", "in"], ["keep", "in"]]);
 });
