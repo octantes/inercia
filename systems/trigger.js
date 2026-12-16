@@ -11,7 +11,8 @@
 // filters accept a function, tag array, string, or null
 // the trigger's own entity is excluded from candidates
 // exit does not fire for an entity that has already been removed
-// events use "trigger:enter", "trigger:stay", and "trigger:exit", with { trigger, name, entity } as payload
+// events use "trigger:enter", "trigger:stay" and "trigger:exit"; the payload is data: { trigger (its id), name, entity }
+// the onEnter, onStay and onExit hooks get the live handle instead
 // a trigger sits on its entity, or at a fixed position when it has none; a size makes it a box there instead of a sphere
 // a box holds what its centre point is inside of; a sphere, what overlaps it (scene boxes through collision, else centres)
 // watched bodies ({ position, tags? }, a character's body) are tested by their position and reported by the name they
@@ -161,10 +162,10 @@ export function createTriggers(options) {
         if (!trigger.active.has(id)) {
           trigger.active.add(id);
           if (trigger.onEnter) trigger.onEnter(id, trigger);
-          if (eventsRef) eventsRef.emit("trigger:enter", { trigger, name: trigger.name, entity: id });
+          if (eventsRef) eventsRef.emit("trigger:enter", { trigger: trigger.id, name: trigger.name, entity: id });
         } else {
           if (trigger.onStay) trigger.onStay(id, trigger);
-          if (eventsRef) eventsRef.emit("trigger:stay", { trigger, name: trigger.name, entity: id });
+          if (eventsRef) eventsRef.emit("trigger:stay", { trigger: trigger.id, name: trigger.name, entity: id });
         }
       }
 
@@ -176,7 +177,7 @@ export function createTriggers(options) {
           // an entity removed from the scene leaves silently; without a scene every exit is reported
           if (!bodies.has(id) && sceneRef && typeof sceneRef.getEntity === "function" && !sceneRef.getEntity(id)) continue;
           if (trigger.onExit) trigger.onExit(id, trigger);
-          if (eventsRef) eventsRef.emit("trigger:exit", { trigger, name: trigger.name, entity: id });
+          if (eventsRef) eventsRef.emit("trigger:exit", { trigger: trigger.id, name: trigger.name, entity: id });
         }
       }
     }

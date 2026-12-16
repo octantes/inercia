@@ -21,7 +21,7 @@ function rig(extra = {}) {
 const lamp = {
   nodes: [
     { id: "enter", type: "on", values: { event: "trigger:enter" } },
-    { id: "only-door", type: "compare", values: { path: "trigger.name", op: "==", to: "door" } },
+    { id: "only-door", type: "compare", values: { path: "name", op: "==", to: "door" } },
     { id: "lamp", type: "light", values: { light: "lamp-1" } },
   ],
   wires: [
@@ -35,11 +35,11 @@ test("an event turns a light on through a graph, on the tick after it was emitte
   const light = lighting.createLight({ name: "lamp-1", visible: false });
 
   assert.deepEqual(b.setGraph("room", lamp), []);
-  events.emit("trigger:enter", { trigger: { name: "window" }, entity: 1 });
+  events.emit("trigger:enter", { trigger: 2, name: "window", entity: 1 });
   tick();
   assert.equal(light.visible, false, "a trigger that isn't the door does nothing");
 
-  events.emit("trigger:enter", { trigger: { name: "door" }, entity: 1 });
+  events.emit("trigger:enter", { trigger: 1, name: "door", entity: 1 });
   assert.equal(light.visible, false, "nothing runs before the tick");
   tick();
   assert.equal(light.visible, true);
@@ -98,7 +98,7 @@ test("a graph with problems leaves the running version running", () => {
   b.setGraph("room", lamp);
   b.setGraph("room", { nodes: [{ id: "x", type: "nope" }] });
 
-  events.emit("trigger:enter", { trigger: { name: "door" } });
+  events.emit("trigger:enter", { trigger: 1, name: "door" });
   tick();
   assert.equal(light.visible, true);
   assert.ok(b.reports.some((r) => r.code === "graph"));

@@ -167,3 +167,14 @@ test("a sphere at a fixed position holds entity centres without collision; unwat
   assert.throws(() => triggers.watch("x", {}), TypeError);
   assert.throws(() => triggers.createTrigger({ size: [1, "a", 1] }), TypeError);
 });
+
+test("an event's payload is plain data: the trigger's id and name, never its handle", () => {
+  const sent = [];
+  const triggers = createTriggers({ scene: makeScene(), events: { emit: (type, payload) => sent.push(payload) } });
+  const t = triggers.createTrigger({ name: "door", position: [0, 0, 0] });
+
+  triggers.watch("player", { position: [0, 0, 0] });
+  triggers.tick({}, {});
+  assert.deepEqual(sent, [{ trigger: t.id, name: "door", entity: "player" }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(sent)), sent);
+});
