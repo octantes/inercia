@@ -6554,6 +6554,9 @@
       "invariants": [
         "a graph is data and never holds code: { nodes: [{ id, type, values }], wires: [{ from: [node, port], to: [node, port] }] }",
         "a node type is code; a graph only names it: the built-in types plus options.nodes, which may not replace a built-in",
+        "a type describes itself for tools: doc, its ports (inputs, outputs) and what each carries (docs: { port: text }), its",
+        "values' specs ({ kind, default, values, doc, names }); names says what a string value names: \"event\", \"store key\",",
+        "\"light\" or \"graph\", or anything a game's own type names; nodeTypes() hands all of it out as plain data",
         "an event on the bus is queued as it is emitted; tick delivers what was queued before it, so one emitted during",
         "a tick, by a graph or a listener, lands on the next and nothing recurses",
         "tick runs waits first, then the queue in arrival order: graphs in the order they were set, on nodes in file order",
@@ -6708,7 +6711,7 @@
             "name": "nodeTypes",
             "params": "",
             "doc": "every node type as plain data, for tools",
-            "returns": "{ [type]: { doc, inputs, outputs, values, needs } }"
+            "returns": "{ [type]: { doc, inputs, outputs, docs, values, needs } }"
           },
           {
             "name": "pending",

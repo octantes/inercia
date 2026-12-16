@@ -13,6 +13,9 @@
 // INVARIANTS
 // a graph is data and never holds code: { nodes: [{ id, type, values }], wires: [{ from: [node, port], to: [node, port] }] }
 // a node type is code; a graph only names it: the built-in types plus options.nodes, which may not replace a built-in
+// a type describes itself for tools: doc, its ports (inputs, outputs) and what each carries (docs: { port: text }), its
+// values' specs ({ kind, default, values, doc, names }); names says what a string value names: "event", "store key",
+// "light" or "graph", or anything a game's own type names; nodeTypes() hands all of it out as plain data
 // an event on the bus is queued as it is emitted; tick delivers what was queued before it, so one emitted during
 // a tick, by a graph or a listener, lands on the next and nothing recurses
 // tick runs waits first, then the queue in arrival order: graphs in the order they were set, on nodes in file order
@@ -89,13 +92,15 @@ const BUILTIN = {
     doc: "sends each event of one type, its payload as the value",
     inputs: [],
     outputs: ["out"],
-    values: { event: { kind: "string", doc: "the event type to listen for" } },
+    docs: { out: "each event's payload, as it happens" },
+    values: { event: { kind: "string", names: "event", doc: "the event type to listen for" } },
   },
   emit: {
     doc: "emits an event with the value it receives as payload",
     inputs: ["in"],
     outputs: [],
-    values: { event: { kind: "string", doc: "the event type to emit" } },
+    docs: { in: "the payload of the event it emits" },
+    values: { event: { kind: "string", names: "event", doc: "the event type to emit" } },
     needs: ["events"],
     receive: (port, v, node, out, env) => env.events.emit(node.values.event, v),
   },
@@ -103,6 +108,7 @@ const BUILTIN = {
     doc: "sends a fixed value whenever anything arrives",
     inputs: ["in"],
     outputs: ["out"],
+    docs: { in: "anything: only its arrival counts", out: "the fixed value" },
     values: { value: { kind: "any", doc: "the value it sends" } },
     receive: (port, v, node, out) => out("out", node.values.value),
   },
@@ -110,6 +116,7 @@ const BUILTIN = {
     doc: "passes values while open; open, close and toggle change it",
     inputs: ["in", "open", "close", "toggle"],
     outputs: ["out"],
+    docs: { in: "what passes while open", open: "opens it", close: "closes it", toggle: "flips it", out: "what passed" },
     values: { open: { kind: "boolean", default: true, doc: "whether it starts open" } },
     start: (values) => ({ open: values.open }),
     receive: (port, v, node, out) => {
@@ -122,6 +129,7 @@ const BUILTIN = {
     doc: "sends the value on yes when a part of it compares true against a fixed value, on no otherwise",
     inputs: ["in"],
     outputs: ["yes", "no"],
+    docs: { in: "the value to compare", yes: "the value, when it compares true", no: "the value, when it does not" },
     values: {
       path: { kind: "string", default: "", doc: "the dotted path into the value to compare; empty compares the value" },
       op:   { kind: "string", default: "==", values: OPS, doc: "the comparison" },
@@ -133,6 +141,7 @@ const BUILTIN = {
     doc: "counts what arrives on add and sends the count; reset sets it back to the start",
     inputs: ["add", "reset"],
     outputs: ["out"],
+    docs: { add: "adds a step", reset: "back to the start", out: "the count, after each change" },
     values: {
       start: { kind: "number", default: 0, doc: "the count it starts from and resets to" },
       step:  { kind: "number", default: 1, doc: "how much each arrival adds" },
@@ -147,6 +156,7 @@ const BUILTIN = {
     doc: "sends each value it receives a number of ticks later",
     inputs: ["in"],
     outputs: ["out"],
+    docs: { in: "what to send later", out: "it, the ticks later" },
     values: { ticks: { kind: "number", default: 1, doc: "how many ticks it waits; 0 sends at once" } },
     start: () => ({ pending: [] }),
     receive: (port, v, node, out) => {
@@ -166,6 +176,7 @@ const BUILTIN = {
     doc: "sends the value on yes with a probability, on no otherwise, drawn from the seeded stream",
     inputs: ["in"],
     outputs: ["yes", "no"],
+    docs: { in: "the value to send on", yes: "the value, with probability p", no: "the value, otherwise" },
     values: { p: { kind: "number", default: 0.5, doc: "the probability of yes, from 0 to 1" } },
     receive: (port, v, node, out, env) => out(env.random.next() < node.values.p ? "yes" : "no", v),
   },
@@ -173,7 +184,8 @@ const BUILTIN = {
     doc: "sends the store's value for a key whenever anything arrives",
     inputs: ["in"],
     outputs: ["out"],
-    values: { key: { kind: "string", doc: "the store key" } },
+    docs: { in: "anything: only its arrival counts", out: "the store's value for the key" },
+    values: { key: { kind: "string", names: "store key", doc: "the store key" } },
     needs: ["store"],
     receive: (port, v, node, out, env) => out("out", env.store.get(node.values.key)),
   },
@@ -181,7 +193,8 @@ const BUILTIN = {
     doc: "writes the value it receives to a key of the store",
     inputs: ["in"],
     outputs: [],
-    values: { key: { kind: "string", doc: "the store key" } },
+    docs: { in: "the value to write" },
+    values: { key: { kind: "string", names: "store key", doc: "the store key" } },
     needs: ["store"],
     receive: (port, v, node, out, env) => env.store.set(node.values.key, v),
   },
@@ -189,6 +202,7 @@ const BUILTIN = {
     doc: "a named input of this graph: what a use node of it receives on that port arrives here",
     inputs: [],
     outputs: ["out"],
+    docs: { out: "what the use node received on this port" },
     values: { name: { kind: "string", doc: "the port's name on the use node" } },
     receive: (port, v, node, out) => out("out", v),
   },
@@ -196,6 +210,7 @@ const BUILTIN = {
     doc: "a named output of this graph: what arrives here leaves a use node of it on that port",
     inputs: ["in"],
     outputs: [],
+    docs: { in: "what leaves the use node on this port" },
     values: { name: { kind: "string", doc: "the port's name on the use node" } },
     receive: (port, v, node, out) => out("out", v),
   },
@@ -204,13 +219,14 @@ const BUILTIN = {
     inputs: [],
     outputs: [],
     ports: true,
-    values: { graph: { kind: "string", doc: "the id of the graph it runs" } },
+    values: { graph: { kind: "string", names: "graph", doc: "the id of the graph it runs" } },
   },
   light: {
     doc: "turns a light on, off or over, or sets its intensity to the number it receives",
     inputs: ["on", "off", "toggle", "intensity"],
     outputs: [],
-    values: { light: { kind: "string", doc: "the light's id or name" } },
+    docs: { on: "turns it on", off: "turns it off", toggle: "flips it", intensity: "sets its intensity to the number" },
+    values: { light: { kind: "string", names: "light", doc: "the light's id or name" } },
     needs: ["lighting"],
     receive: (port, v, node, out, env) => {
       const light = env.lighting.getLight(node.values.light);
@@ -700,7 +716,7 @@ export function createBehaviours(options) {
     return [...known.keys()];
   }
 
-  // every node type as plain data, for tools -> { [type]: { doc, inputs, outputs, values, needs } }
+  // every node type as plain data, for tools -> { [type]: { doc, inputs, outputs, docs, values, needs } }
   function nodeTypes() {
     const out = {};
 
@@ -708,7 +724,8 @@ export function createBehaviours(options) {
       const values = {};
       for (const [key, spec] of Object.entries(t.values ?? {})) values[key] = { ...spec, values: spec.values ? [...spec.values] : undefined };
       const needs = [...(t.needs ?? [])];
-      out[name] = { doc: t.doc ?? "", inputs: [...t.inputs], outputs: [...t.outputs], values, needs, builtin: !!BUILTIN[name], ports: !!t.ports };
+      const ports = { inputs: [...t.inputs], outputs: [...t.outputs], docs: { ...t.docs } };
+      out[name] = { doc: t.doc ?? "", ...ports, values, needs, builtin: !!BUILTIN[name], ports: !!t.ports };
     }
 
     return out;

@@ -246,11 +246,17 @@ test("node types describe themselves as data, and a game type cannot replace a b
   assert.deepEqual(types.light.inputs, ["on", "off", "toggle", "intensity"]);
   assert.deepEqual(types.light.needs, ["lighting"]);
   assert.equal(types.compare.values.op.default, "==");
+  assert.equal(types.light.values.light.names, "light", "a value naming a thing says what it names");
+  assert.equal(types.on.values.event.names, "event");
+
+  for (const [name, t] of Object.entries(types)) for (const port of [...t.inputs, ...t.outputs]) assert.ok(t.docs[port], `${name}.${port} has a doc`);
+
   assert.doesNotThrow(() => JSON.stringify(types));
   assert.throws(() => createBehaviours({ nodes: { on: { inputs: [], outputs: [] } } }), TypeError);
 
   const extra = createBehaviours({ nodes: { twice: { inputs: ["in"], outputs: ["out"], receive: (p, v, n, out) => out("out", v * 2) } } });
   assert.equal(extra.nodeTypes().twice.builtin, false);
+  assert.deepEqual(extra.nodeTypes().twice.docs, {}, "port docs are optional");
 });
 
 test("removing a graph or disposing leaves the bus", () => {
