@@ -6572,6 +6572,8 @@
         "setGraph on a running id keeps the state of every node whose id and type are unchanged",
         "a node that throws, or needs a capability this system lacks, is reported as node and the tick goes on",
         "snapshot() is plain data when the queued payloads are, and restore(snapshot) resumes the same run",
+        "an on node sends the event's payload as is; telling events of one type apart by what they carry (which trigger,",
+        "which entity) is a compare after it, on a path into the payload, never a value on the on node",
         "a light node finds its light through lighting.getLight, by the id or name the graph gives it",
         "a graph is known once taken; setGraph(id, graph, { run: false }) knows it without running it, so it can be used",
         "a use node runs a known graph inside its own: its inputs are the used graph's input nodes by name, its outputs its",
