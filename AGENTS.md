@@ -27,7 +27,7 @@ Everything else is written once, in its own place:
 ## Layout
 - Four folders, never deeper than a folder inside them; `tests/unit/tmplate.test.mjs` holds the layout. A fifth, `assets/`, belongs to the landing page, not the engine: its fonts, images and link preview.
   - `control/` - the architecture, named like a processor's control unit: `clock` (time), `kernel` (dispatch), `orchstr` (composition), `monitor` (inspection), `factory` (the factory shape, reports and the relay), `random` (the seeded stream).
-  - `systems/` - every factory that ticks, that is whose manifest declares a kernel registration (`system`): `input`, `camera`, `scene`, `lights`, `actions`, `target`, `physics`, `charctl`, `camrig`, `trigger`, `animate`, `dayclck`, `prtcls`, `standee`, `profilr`. Nothing that ticks lives anywhere else.
+  - `systems/` - every factory that ticks, that is whose manifest declares a kernel registration (`system`): `input`, `camera`, `scene`, `lights`, `actions`, `target`, `physics`, `charctl`, `camrig`, `trigger`, `animate`, `dayclck`, `prtcls`, `standee`, `behavr`, `profilr`. Nothing that ticks lives anywhere else.
   - `services/` - everything a game calls, one folder per domain:
     - `maths/` vector, quatern, matrix, frustum: the math everything is written in
     - `render/` render, startup, postfx, compute, skybox, sprites, labels, lnbatch, atlas, figure, basis, ribbon, skinmat
@@ -74,7 +74,7 @@ Everything else is written once, in its own place:
 - Everything runs headless: `requestFrame`, `now` and `step()` drive the clock in tests.
 - Systems order:
   - input: `input` 0, `actions` 10, then a game's look systems
-  - update: `beginFrame` hooks -1000, `dayclck` -10, `animate` 4, `charctl` 5, `physics` 8, `scene` 10, `standee` 12, `camrig` 15, `camera` and `lights` 20, `trigger` 25, `target` 26, `prtcls` 30
+  - update: `beginFrame` hooks -1000, `dayclck` -10, `animate` 4, `charctl` 5, `physics` 8, `scene` 10, `standee` 12, `camrig` 15, `camera` and `lights` 20, `trigger` 25, `target` 26, `behavr` 27, `prtcls` 30
   - presentation: interpolation, at each capability's `interpolateOrder`
   - render: the game's render function at 0, `profilr` at 1000
 
@@ -131,6 +131,7 @@ graph TD
     Dayclck
     Prtcls
     Standee
+    Behavr
     Profilr
   end
   subgraph Services
@@ -157,6 +158,8 @@ graph TD
   Kernel -->|update| Scene
   Kernel -->|update| Camrig
   Kernel -->|update| Target
+  Kernel -->|update| Behavr
+  Behavr --> State
   Kernel -->|render| Profilr
   Profilr --> Monitor
   Actions --> Input

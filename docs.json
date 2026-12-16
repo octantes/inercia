@@ -6523,6 +6523,181 @@
       "functions": []
     },
     {
+      "path": "systems/behavr.js",
+      "name": "behavr",
+      "domain": "systems",
+      "is": "behavr is the behaviour system; runs authored graphs of nodes and wires, one fixed step at a time",
+      "owns": "the graphs, the state of their nodes, the event queue, waits, and the node types graphs are made of",
+      "contract": "createBehaviours(options) -> { id, phase, order, tick, setGraph, removeGraph, graphs, check, nodeTypes, snapshot, restore, onReport, reports, dispose, stats }",
+      "returns": [
+        {
+          "name": "problem",
+          "shape": "{ code, message, node?, wire? }"
+        }
+      ],
+      "invariants": [
+        "a graph is data and never holds code: { nodes: [{ id, type, values }], wires: [{ from: [node, port], to: [node, port] }] }",
+        "a node type is code; a graph only names it: the built-in types plus options.nodes, which may not replace a built-in",
+        "an event on the bus is queued as it is emitted; tick delivers what was queued before it, so one emitted during",
+        "a tick, by a graph or a listener, lands on the next and nothing recurses",
+        "tick runs waits first, then the queue in arrival order: graphs in the order they were set, on nodes in file order",
+        "values travel wires breadth first in file order, within the tick that sent them",
+        "time is counted in ticks and chance is ctx.random: two runs with one seed and the same events run the same",
+        "a tick delivers at most 10000 values per graph; past that the graph stops for the tick and reports overload",
+        "setGraph never throws on authored data: a graph with problems is reported as graph and not taken, and the version",
+        "already running keeps running",
+        "setGraph on a running id keeps the state of every node whose id and type are unchanged",
+        "a node that throws, or needs a capability this system lacks, is reported as node and the tick goes on",
+        "snapshot() is plain data when the queued payloads are, and restore(snapshot) resumes the same run",
+        "a light node finds its light through lighting.getLight, by the id or name the graph gives it"
+      ],
+      "notes": [],
+      "factory": {
+        "export": "createBehaviours",
+        "summary": "authored graphs of nodes and wires, run one fixed step at a time",
+        "tier": "system",
+        "options": {
+          "events": {
+            "kind": "capability",
+            "of": "events",
+            "doc": "the bus on nodes listen to and emit nodes emit on"
+          },
+          "store": {
+            "kind": "capability",
+            "of": "store",
+            "doc": "the values get and set nodes read and write"
+          },
+          "lighting": {
+            "kind": "capability",
+            "of": "lights",
+            "doc": "the lights light nodes turn on and off"
+          },
+          "graphs": {
+            "kind": "value",
+            "type": "object",
+            "doc": "graphs to take at creation, by id"
+          },
+          "nodes": {
+            "kind": "hook",
+            "doc": "extra node types by name, each { doc, inputs, outputs, values, needs?, start?, receive?, step? }"
+          },
+          "id": {
+            "kind": "value",
+            "type": "string",
+            "default": "behavr",
+            "doc": "the system id"
+          },
+          "signal": {
+            "kind": "value",
+            "type": "AbortSignal",
+            "doc": "disposes the instance when aborted"
+          }
+        },
+        "methods": [
+          {
+            "name": "onReport",
+            "shared": true,
+            "params": "listener",
+            "doc": "hear this factory's reports",
+            "returns": "() => void"
+          },
+          {
+            "name": "tick",
+            "params": "ctx, world",
+            "doc": "run waits, then deliver every event queued before this tick",
+            "returns": null
+          },
+          {
+            "name": "setGraph",
+            "params": "id, graph",
+            "doc": "take a graph, or keep the running one when it has problems",
+            "returns": "problem[]"
+          },
+          {
+            "name": "removeGraph",
+            "params": "id",
+            "doc": "stop and forget a graph",
+            "returns": null
+          },
+          {
+            "name": "graphs",
+            "params": "",
+            "doc": "the ids of the running graphs, in the order they run",
+            "returns": "string[]"
+          },
+          {
+            "name": "check",
+            "params": "graph",
+            "doc": "the problems of a graph against the node types: shape, ids, types, values and wires",
+            "returns": "problem[]"
+          },
+          {
+            "name": "nodeTypes",
+            "params": "",
+            "doc": "every node type as plain data, for tools",
+            "returns": "{ [type]: { doc, inputs, outputs, values, needs } }"
+          },
+          {
+            "name": "snapshot",
+            "params": "",
+            "doc": "the run as data: ticks, the queue, and every node's state",
+            "returns": "{ ticks, queue, graphs }"
+          },
+          {
+            "name": "restore",
+            "params": "snap",
+            "doc": "resume a run from a snapshot; nodes that no longer match keep their own state",
+            "returns": null
+          },
+          {
+            "name": "dispose",
+            "params": "",
+            "doc": "stop every graph and leave the bus",
+            "returns": null
+          },
+          {
+            "name": "stats",
+            "params": "",
+            "doc": "return graph, node and queue counts",
+            "returns": "{ graphs, nodes, queued, ticks }"
+          }
+        ],
+        "values": [
+          {
+            "name": "id",
+            "doc": "the system id"
+          },
+          {
+            "name": "phase",
+            "doc": "runs in the update phase"
+          },
+          {
+            "name": "order",
+            "doc": "after triggers (25) and targeting (26)"
+          },
+          {
+            "name": "reports",
+            "doc": ""
+          },
+          {
+            "name": "disposed",
+            "doc": ""
+          }
+        ],
+        "events": [],
+        "reports": [
+          "graph",
+          "overload",
+          "node"
+        ],
+        "system": {
+          "phase": "update",
+          "order": 27
+        }
+      },
+      "functions": []
+    },
+    {
       "path": "systems/camera.js",
       "name": "camera",
       "domain": "systems",
@@ -7881,6 +8056,7 @@
         "maxLights caps point and spot light counts",
         "setAmbient(color, intensity) and setDirectional(direction, color, intensity) set global lights",
         "createLight({ type, ... }) creates point or spot lights (type defaults to \"point\")",
+        "a light created with a name is found by it: getLight takes the numeric id or that name",
         "attachLight mirrors camera attachment: world in tick(), renderWorld in getRenderData()",
         "renderer integration: renderer.render(drawList, camera, lights) accepts getRenderData() output"
       ],
@@ -7939,7 +8115,7 @@
           {
             "name": "getLight",
             "params": "lightId",
-            "doc": "get light by id",
+            "doc": "get a light by its id, or by the name it was created with",
             "returns": "light | null"
           },
           {
@@ -9285,6 +9461,7 @@
       "files": [
         "systems/actions.js",
         "systems/animate.js",
+        "systems/behavr.js",
         "systems/camera.js",
         "systems/camrig.js",
         "systems/charctl.js",
