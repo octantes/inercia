@@ -1,6 +1,6 @@
 <p align="center"><a href="https://octantes.github.io/inercia/"><img src="https://raw.githubusercontent.com/octantes/inercia/main/assets/mark.png" width="192" alt="inercia"></a></p>
 
-<p align="center"><a href="https://octantes.github.io/inercia/">landing</a> · <a href="https://octantes.github.io/inercia/#docs">docs</a> · <a href="#setup">setup</a> · <a href="#architecture">architecture</a> · <a href="#license--credits">license</a></p>
+<p align="center"><a href="https://octantes.github.io/inercia/">landing</a> · <a href="https://octantes.github.io/inercia/#docs">docs</a> · <a href="https://www.npmjs.com/package/inercia">npm</a> · <a href="#setup">setup</a> · <a href="#architecture">architecture</a> · <a href="#license--credits">license</a></p>
 
 # inercia ~ a native web game engine
 
