@@ -469,3 +469,66 @@ test("the trace names nodes inside a use by their laid-in ids", async () => {
   b.tick({});
   assert.deepEqual(b.trace().events[0].graphs[0].fired, [["go", null], ["u/i", "in"], ["u/c", "add"], ["u/o", "in"], ["keep", "in"]]);
 });
+test("an attached copy runs a graph for one thing, {self} read as it, each copy with its own state", async () => {
+  const { createBehaviours } = await import("../../systems/behavr.js");
+  const { createEvents } = await import("../../services/state/events.js");
+  const { createStore } = await import("../../services/state/store.js");
+  const events = createEvents(), store = createStore();
+  const b = createBehaviours({ events, store, trace: true });
+
+  // the trigger events this thing enters count, under its own key
+  const mine = {
+    nodes: [
+      { id: "enter", type: "on", values: { event: "trigger:enter" } },
+      { id: "me", type: "compare", values: { path: "entity", op: "==", to: "{self}" } },
+      { id: "n", type: "counter", values: { step: 1 } },
+      { id: "keep", type: "set", values: { key: "{self}.entered" } },
+    ],
+    wires: [{ from: ["enter", "out"], to: ["me", "in"] }, { from: ["me", "yes"], to: ["n", "add"] }, { from: ["n", "out"], to: ["keep", "in"] }],
+  };
+
+  // attached before it is known: held, then taken
+  assert.equal(b.attach("entered", "ana")[0].code, "use");
+  assert.deepEqual(b.graphs(), []);
+  b.setGraph("entered", mine, { run: false });
+  b.attach("entered", "bo");
+  assert.deepEqual(b.graphs(), ["entered@ana", "entered@bo"]);
+
+  for (const entity of ["ana", "ana", "bo"]) { events.emit("trigger:enter", { entity }); b.tick({}); }
+  assert.equal(store.get("ana.entered"), 2);
+  assert.equal(store.get("bo.entered"), 1);
+  assert.equal(b.trace().events[0].graphs.map((g) => g.graph).join(), "entered@ana,entered@bo", "traces name the copies");
+  assert.equal(b.snapshot().graphs["entered@ana"].n.state.count, 2);
+
+  // the graph changes: every copy takes it, keeping its count
+  b.setGraph("entered", { ...mine, nodes: mine.nodes.map((n) => (n.id === "n" ? { ...n, values: { step: 10 } } : n)) }, { run: false });
+  events.emit("trigger:enter", { entity: "ana" });
+  b.tick({});
+  assert.equal(store.get("ana.entered"), 12);
+
+  b.detach("entered", "bo");
+  assert.deepEqual(b.graphs(), ["entered@ana"]);
+  b.removeGraph("entered");
+  assert.deepEqual(b.graphs(), [], "removing a graph stops its copies");
+  assert.throws(() => b.setGraph("a@b", mine), TypeError);
+});
+
+test("a copy reads {self} in the graphs it uses too", async () => {
+  const { createBehaviours } = await import("../../systems/behavr.js");
+  const { createEvents } = await import("../../services/state/events.js");
+  const { createStore } = await import("../../services/state/store.js");
+  const events = createEvents(), store = createStore();
+  const inner = {
+    nodes: [{ id: "i", type: "input", values: { name: "in" } }, { id: "keep", type: "set", values: { key: "{self}.seen" } }],
+    wires: [{ from: ["i", "out"], to: ["keep", "in"] }],
+  };
+  const outer = {
+    nodes: [{ id: "go", type: "on", values: { event: "go" } }, { id: "u", type: "use", values: { graph: "inner" } }],
+    wires: [{ from: ["go", "out"], to: ["u", "in"] }],
+  };
+  const b = createBehaviours({ events, store, library: { inner, outer } });
+  b.attach("outer", "ana");
+  events.emit("go", 7);
+  b.tick({});
+  assert.equal(store.get("ana.seen"), 7);
+});

@@ -6536,7 +6536,7 @@
       "domain": "systems",
       "is": "behavr is the behaviour system; runs authored graphs of nodes and wires, one fixed step at a time",
       "owns": "the graphs, the state of their nodes, the event queue, waits, and the node types graphs are made of",
-      "contract": "createBehaviours(options) -> { id, phase, order, tick, setGraph, removeGraph, graphs, known, ports, check, nodeTypes, pending, trace, onTrace, snapshot, restore, onReport, reports, dispose, stats }",
+      "contract": "createBehaviours(options) -> { id, phase, order, tick, setGraph, removeGraph, attach, detach, graphs, known, ports, check, nodeTypes, pending, trace, onTrace, snapshot, restore, onReport, reports, dispose, stats }",
       "returns": [
         {
           "name": "problem",
@@ -6583,7 +6583,11 @@
         "taking a graph again retakes every running graph that uses it, keeping their state as setGraph does; a retake that",
         "fails is reported as graph and the running version stays; a graph that uses itself, at any depth, is refused",
         "a graph using one not known yet is reported as graph and held; it is taken as soon as every graph it uses is known",
-        "removing a graph leaves the graphs that already laid it in running as they are"
+        "removing a graph leaves the graphs that already laid it in running as they are, and stops every copy attached of it",
+        "attach(id, self) runs a known graph once more as its own copy, \"<id>@<self>\", for one thing it belongs to (a",
+        "character): every string value \"{self}\" in it, and in the graphs it uses, reads as self; each copy keeps its own",
+        "state, is taken again whenever its graph is, and is named so in graphs(), traces, pending and snapshots",
+        "attaching a graph not known yet holds the copy until it is; detach(id, self) stops it; a graph id never holds \"@\""
       ],
       "notes": [],
       "factory": {
@@ -6661,7 +6665,19 @@
           {
             "name": "removeGraph",
             "params": "id",
-            "doc": "stop and forget a graph",
+            "doc": "stop and forget a graph, and every copy of it",
+            "returns": null
+          },
+          {
+            "name": "attach",
+            "params": "id, self",
+            "doc": "run a known graph once more for what it belongs to, as \"<id>@<self>\"",
+            "returns": "problem[]"
+          },
+          {
+            "name": "detach",
+            "params": "id, self",
+            "doc": "stop one attached copy",
             "returns": null
           },
           {

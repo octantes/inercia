@@ -1,8 +1,8 @@
 // behavr is the behaviour system; runs authored graphs of nodes and wires, one fixed step at a time
 // owns the graphs, the state of their nodes, the event queue, waits, and the node types graphs are made of
 
-// CONTRACT: createBehaviours(options) -> { id, phase, order, tick, setGraph, removeGraph, graphs, known, ports, check,
-//   nodeTypes, pending, trace, onTrace, snapshot, restore, onReport, reports, dispose, stats }
+// CONTRACT: createBehaviours(options) -> { id, phase, order, tick, setGraph, removeGraph, attach, detach, graphs, known,
+//   ports, check, nodeTypes, pending, trace, onTrace, snapshot, restore, onReport, reports, dispose, stats }
 
 // RETURNS: problem -> { code, message, node?, wire? }
 // RETURNS: event -> { seq, type, payload, at, cause: { graph, node } | null }
@@ -42,7 +42,11 @@
 // taking a graph again retakes every running graph that uses it, keeping their state as setGraph does; a retake that
 // fails is reported as graph and the running version stays; a graph that uses itself, at any depth, is refused
 // a graph using one not known yet is reported as graph and held; it is taken as soon as every graph it uses is known
-// removing a graph leaves the graphs that already laid it in running as they are
+// removing a graph leaves the graphs that already laid it in running as they are, and stops every copy attached of it
+// attach(id, self) runs a known graph once more as its own copy, "<id>@<self>", for one thing it belongs to (a
+// character): every string value "{self}" in it, and in the graphs it uses, reads as self; each copy keeps its own
+// state, is taken again whenever its graph is, and is named so in graphs(), traces, pending and snapshots
+// attaching a graph not known yet holds the copy until it is; detach(id, self) stops it; a graph id never holds "@"
 
 import { defineFactory, finishApi, reporter } from "../control/factory.js";
 
@@ -51,6 +55,8 @@ const BUDGET = 10000;                                 // values one graph may de
 const KINDS = ["string", "number", "boolean", "any"];
 const OPS = ["==", "!=", "<", "<=", ">", ">="];
 const SEP = "/";                                      // between a use's id and the ids of the graph it runs
+const AT = "@";                                       // between a graph's id and what an attached copy of it is for
+const SELF = "{self}";                                // in a string value, what an attached copy is for
 
 // read a dotted path out of a value; an empty path is the value itself
 function pick(value, path) {
@@ -232,6 +238,7 @@ export function createBehaviours(options) {
   const running = new Map();         // graph id -> { nodes, wires, sources, steppers, uses }
   const known = new Map();           // graph id -> the graph as taken, running or not
   const held = new Map();            // graph id -> { graph, run }, waiting for graphs it uses
+  const waiting = new Map();         // copy id -> { id, self }, attached before its graph was known
   const subscribed = new Map();      // event type -> unsubscribe
   const env = { events: options.events ?? null, store: options.store ?? null, lighting: options.lighting ?? null, random: null };
 
@@ -402,6 +409,7 @@ export function createBehaviours(options) {
   // take a graph, or keep the running one when it has problems; run: false only makes it known -> problem[]
   function setGraph(id, graph, opts) {
     if (typeof id !== "string" || id === "") throw new TypeError("setGraph needs a graph id");
+    if (id.includes(AT)) throw new TypeError(`a graph id may not hold "${AT}"`);
     if (disposed) return [];
 
     const run = opts?.run ?? true;
@@ -422,11 +430,17 @@ export function createBehaviours(options) {
     held.delete(id);
     known.set(id, graph);
 
-    if (run) take(id, laid);
+    if (run) take(id, laid, id, null);
     else if (running.delete(id)) follow();
 
-    // what uses it is taken again, and what waited for it is tried
-    for (const [other, g] of [...running]) if (other !== id && g.uses.has(id)) retake(other);
+    // its copies and what uses it are taken again, and what waited for it is tried
+    for (const [other, g] of [...running]) {
+      if (other === id) continue;
+      if (g.source === id) take(other, laid, id, g.self);
+      else if (g.uses.has(id)) retake(other);
+    }
+
+    for (const [copy, w] of [...waiting]) if (w.id === id) { waiting.delete(copy); attach(w.id, w.self); }
     for (const [other, h] of [...held]) if (h.graph.nodes.some((n) => n?.type === "use" && n.values?.graph === id)) setGraph(other, h.graph, { run: h.run });
 
     return [];
@@ -445,14 +459,23 @@ export function createBehaviours(options) {
     }
   }
 
-  // run a laid graph, keeping the state of every node whose id and type are unchanged
-  function take(id, laid) {
+  // string values with every "{self}" read as self, at any depth
+  function fill(v, self) {
+    if (self == null) return v;
+    if (typeof v === "string") return v.split(SELF).join(self);
+    if (Array.isArray(v)) return v.map((x) => fill(x, self));
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x, self)]));
+    return v;
+  }
+
+  // run a laid graph as id (its own, or a copy for self), keeping the state of every node whose id and type are unchanged
+  function take(id, laid, source, self) {
     const before = running.get(id);
     const nodes = new Map();
 
     for (const n of laid.nodes) {
       const type = types[n.type];
-      const values = valuesOf(n, type);
+      const values = fill(valuesOf(n, type), self);
       const kept = before?.nodes.get(n.id);
       const state = kept && kept.type === n.type ? kept.state : (type.start ? type.start(values) : {});
       nodes.set(n.id, { id: n.id, type: n.type, values, state });
@@ -468,7 +491,7 @@ export function createBehaviours(options) {
 
     const all = [...nodes.values()];
     const at = [...running.keys()].indexOf(id);
-    const entry = { nodes, wires, sources: all.filter((n) => n.type === "on"), steppers: all.filter((n) => types[n.type].step), uses: laid.uses };
+    const entry = { nodes, wires, sources: all.filter((n) => n.type === "on"), steppers: all.filter((n) => types[n.type].step), uses: laid.uses, source, self };
 
     if (at < 0) running.set(id, entry);
     else {
@@ -482,15 +505,47 @@ export function createBehaviours(options) {
     follow();
   }
 
-  // take a running graph again, after a graph it uses changed
+  // take a running graph or copy again, after a graph it uses changed
   function retake(id) {
-    const laid = lay(id, known.get(id));
-    if (!laid.problems.length) take(id, laid);
+    const g = running.get(id);
+    const laid = lay(g.source, known.get(g.source));
+    if (!laid.problems.length) take(id, laid, g.source, g.self);
   }
 
-  // stop and forget a graph
+  // run a known graph once more for what it belongs to, as "<id>@<self>" -> problem[]
+  function attach(id, self) {
+    if (typeof id !== "string" || id === "" || id.includes(AT)) throw new TypeError("attach needs a graph id");
+    if (typeof self !== "string" || self === "" || self.includes(AT)) throw new TypeError(`attach needs what the copy is for, a name without "${AT}"`);
+    if (disposed) return [];
+
+    const copy = id + AT + self;
+
+    if (!known.has(id)) {
+      waiting.set(copy, { id, self });
+      const problems = [{ code: "use", message: `graph "${id}" is not known; "${copy}" waits for it` }];
+      report.warning("graph", problems[0].message, { graph: copy, problems });
+      return problems;
+    }
+
+    const laid = lay(id, known.get(id));
+    if (laid.problems.length) return laid.problems;
+
+    take(copy, laid, id, self);
+    return [];
+  }
+
+  // stop one attached copy
+  function detach(id, self) {
+    const copy = id + AT + self;
+    waiting.delete(copy);
+    if (running.delete(copy)) follow();
+  }
+
+  // stop and forget a graph, and every copy of it
   function removeGraph(id) {
     running.delete(id);
+    for (const [k, g] of [...running]) if (g.source === id) running.delete(k);
+    for (const [k, w] of [...waiting]) if (w.id === id) waiting.delete(k);
     known.delete(id);
     held.delete(id);
     follow();
@@ -714,7 +769,9 @@ export function createBehaviours(options) {
     order: 27,                  // after triggers (25) and targeting (26)
     tick,                       // run waits, then the queued events
     setGraph,                   // take a graph by id -> problem[]
-    removeGraph,                // stop and forget a graph
+    removeGraph,                // stop and forget a graph and its copies
+    attach,                     // run a known graph as a copy for one thing -> problem[]
+    detach,                     // stop one copy
     graphs,                     // the running graph ids -> string[]
     known: knownGraphs,         // every taken graph id, running or not -> string[]
     ports,                      // a graph's input and output names -> { inputs, outputs }
@@ -790,6 +847,8 @@ defineFactory(createBehaviours, {
     "tick",
     "setGraph",
     "removeGraph",
+    "attach",
+    "detach",
     "graphs",
     "known",
     "ports",
