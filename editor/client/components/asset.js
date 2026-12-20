@@ -9,7 +9,7 @@
 // workflow, seed, models and settings show only for a generated asset
 // settings is json; text that does not read is expected while typing, and kept as text
 // used by lists every project file naming the asset's path
-// delete says how many use it first, removes the asset and its provenance, and leaves the users as they are
+// delete says how many use it first, removes the asset and its provenance, and leaves its users untouched
 
 import { session } from "editor/session.js";
 import { provenanceOf } from "editor/assets.js";

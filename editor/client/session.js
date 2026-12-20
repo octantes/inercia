@@ -7,7 +7,7 @@
 // INVARIANTS
 // one session per page: the module is a singleton, so every importer shares it
 // a write reaches the cache and every subscriber at once, then localStorage, then the network, so it is never lost
-// queued writes go out per path, newest bytes only, with the version they were based on
+// queued writes go out per path, newest bytes only, each over the version it was read at
 // a 409 adopts the server's copy, records the conflict and tells subscribers; our bytes stay in .inercia/conflicts
 // writes queued by an earlier page of this project are replayed on boot, before anything is read
 // the event stream reconnects on its own

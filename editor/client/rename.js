@@ -12,7 +12,7 @@
 // a rig is named by extends and a character's rig; a behaviour by behaviours lists and use nodes
 // a name is lowercase letters, digits, - and _, starting with a letter or a digit
 // applyRename writes the new file, then every file naming the old one, then removes the old one
-// each write goes over the version it was read at; a file changed meanwhile stops the rename, saying which
+// each write goes over the version it was read at; a file changed meanwhile stops the rename and is named
 // a level moves with the files beside it, levels/<name>.<kind>.json
 // a character's own rig, named after it and used by no other, is renamed with it; a shared rig keeps its name
 // an asset moves with its provenance, and every json file naming its path follows

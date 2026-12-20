@@ -5,7 +5,7 @@
 
 // INVARIANTS
 // the file is the truth: project/<kind>/<name>.json, from data-x-kind (else characters) and data-x-name (else player)
-// data-x-owner, when a board sets it, is shown after the title: whose the instance is
+// data-x-owner, when a board sets it, names whose the instance is, after the title
 // the rows are the live options of the factory its kind configures, read from the manifest
 // a number is one row and a vec3 three, so a new live option shows without touching this file
 // dragging a value writes the kind's part of the file at once

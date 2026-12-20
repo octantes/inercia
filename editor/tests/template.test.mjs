@@ -26,6 +26,15 @@ function opensFunction(line) {
     || /^\s*(export )?(const|let) [A-Za-z_$][\w$]* = (async )?(\([^)]*\)|[A-Za-z_$][\w$]*) =>/.test(line);
 }
 
+// whether an invariant line ends mid-sentence or carries on from the one above it, as the engine's template test reads it
+function wrapped(line) {
+  const text = line.slice(3).trim();
+  return line.startsWith("//  ")
+    || /([,:;(\-]|\b(a|an|the|and|or|but|so|of|to|in|on|by|for|with|from|its|their|than|which|whose|that|is|are|were|be))$/.test(text)
+    || /^(so|and|or|but|which|than|then|nor|were)\b/.test(text)
+    || /^[a-z]+\)/.test(text);
+}
+
 test("every editor file opens with what it is and owns, then its contract, its returns and its invariants, apart", () => {
   for (const file of sourceFiles()) {
     const lines = linesOf(file);
@@ -57,7 +66,7 @@ test("every editor file opens with what it is and owns, then its contract, its r
     assert.ok(lines[i] === "// INVARIANTS" && lines[i + 1]?.startsWith("// "), file + ": then its INVARIANTS");
     i += 1;
 
-    for (; lines[i]?.startsWith("//"); i++) assert.match(lines[i], /^\/\/ \S.*[^,:;]$/, file + ":" + (i + 1) + " an invariant is one line");
+    for (; lines[i]?.startsWith("//"); i++) assert.ok(!wrapped(lines[i]), file + ":" + (i + 1) + " an invariant is one line, standing alone");
 
     assert.equal(lines[i], "", file + ": a blank line closes the invariants");
   }
