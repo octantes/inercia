@@ -22,14 +22,14 @@
 // a throwing diagnostic listener is isolated and counted; nothing a source or listener does throws out
 // options lists every live option of every source whose factory declares them and whose api has getOptions
 // setOption goes through the api's own setOptions
-// onTrace hears { source, trace } from every source whose api offers onTrace, the ones added later included; the
-// monitor follows a source's traces only while someone listens, since a source may build them only then
+// onTrace hears { source, trace } from every source whose api offers onTrace, the ones added later included
+// a source's traces are followed only while someone listens, since a source may build them only then
 // debug toggles are registered by name with a get and a set; setDebug never throws, a failing toggle is reported as debug
 // a game adds its own options (addOption) beside the factories'; settings() lists the ones a player changes
 // setting: true marks an option a player would change (render scale, volume), not one a developer tunes (walk speed)
 // addOption(source, key, { get, set, ... }) adds a game's own; settings() lists the player's
 // exportOptions({ settings }) is { source: { key: value } }; applyOptions(stored) sets them back, reporting what was refused
-// inspect() is plain json-safe data: what a debug panel or a settings menu is built from
+// inspect() is plain json-safe data, enough to build a debug panel or a settings menu
 // disposing unsubscribes from every source and keeps nothing
 // every monitor is on the inspection hook, globalThis[Symbol.for("inercia.inspect")] = { monitors, listeners }
 // a tool in the page finds monitors there; whoever comes first makes the hook, and nothing else is shared

@@ -7,8 +7,7 @@
 //   setBounceLight, onReport, reports, dispose, disposed, stats, ready }
 
 // INVARIANTS
-// a loss is reported as lost with its reason; a resource a rebuild could not recreate is reported as restore
-// and counted in restoreErrors
+// a loss reports lost with its reason; a resource a rebuild cannot recreate reports restore and counts in restoreErrors
 // a lost or restored listener that throws is isolated and reported as callback
 // options.failures are the backends that failed at boot before this one; each is reported as fallback
 // detaching a dead backend may throw; expected and silent; without a ResizeObserver, window resize, unreported
@@ -18,13 +17,12 @@
 // a draw entry may add instances, skin (16 floats per joint, for a skinned mesh) and mask (a matte texture)
 // render(drawList, camera, lights, { target, clearColor }) draws into a render target; a target never samples itself
 // render(..., { casters }) draws the shadow map from casters instead of the culled draw list, so off-screen objects cast
-// runEffect(effect, { source, inputs?, data?, target?, params? }) draws a fullscreen effect, in glsl or wgsl per backend;
-//   inputs are up to two more textures the effect reads, as uInput0/uInput1 in glsl and input0/input1 in wgsl
-//   data is a Float32Array of up to 1024 texels of four floats, read by texel index as uData in glsl, data in wgsl
-// createRenderTarget({ width, height, filter?, format?, samples? }): format "rgba8" (default) or "rgba16f", which holds
-//   values past 1 for light that outshines white; webgl2 needs EXT_color_buffer_float for it, else creation throws
-// createRenderTarget({ samples: 4 }) antialiases what render() draws into it, resolved into its texture; effects draw
-//   into targets of one sample
+// runEffect(effect, { source, inputs?, data?, target?, params? }) draws a fullscreen effect, glsl or wgsl per backend
+// an effect's inputs are up to two more textures, read as uInput0/uInput1 in glsl and input0/input1 in wgsl
+// an effect's data is a Float32Array of up to 1024 rgba texels, read by index as uData in glsl and data in wgsl
+// createRenderTarget({ width, height, filter?, format?, samples? }) takes format "rgba8" (default) or "rgba16f"
+// rgba16f holds light past white; webgl2 needs EXT_color_buffer_float for it, else createRenderTarget throws
+// a target with samples: 4 antialiases what render() draws into it, resolved into its texture; effects draw unsampled
 // backend is "2d", "webgl2", or "webgpu"
 // context is acquired once at creation
 // resize updates canvas dimensions and viewport

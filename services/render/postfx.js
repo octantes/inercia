@@ -7,10 +7,10 @@
 // INVARIANTS
 // without passes render draws to the canvas; with passes the scene goes to a target, the last pass to the canvas
 // passes run in order; each reads the previous output as its source and never the target it writes
-// a pass is { effect: { glsl, wgsl } | a POST_EFFECTS name, params?, data?, name?, inputs?, scale? }; params and data as
-//   functions are read each frame; data is a Float32Array the effect reads by texel, uData (glsl) and data (wgsl)
-// inputs name up to two earlier outputs, "scene" or an earlier pass's name, read as uInput0/uInput1 (glsl), input0/input1
-//   (wgsl); a name no earlier output carries is refused when the passes are set
+// a pass is { effect: { glsl, wgsl } | a POST_EFFECTS name, params?, data?, name?, inputs?, scale? }
+// params and data given as functions are read each frame; data is a Float32Array the effect reads by texel
+// inputs name up to two earlier outputs, "scene" or a pass's name, read as uInput0/uInput1 (glsl), input0/input1 (wgsl)
+// an input no earlier output carries is refused when the passes are set
 // a pass's scale sizes its target against the chain's; the last pass draws to the canvas and has no target
 // targets follow the canvas size times scale and are reallocated only when that size changes; format sets them all
 // samples (4 by default, as the canvas) antialias the scene target only: the passes draw into targets of one sample

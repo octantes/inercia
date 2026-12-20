@@ -4,13 +4,11 @@
 // CONTRACT: installCache(scope, options?) -> { name, precache }
 
 // INVARIANTS
-// requests go network first; a good response refreshes the cache, a failed fetch answers from the cache, and a miss rethrows
-// so a connected page always runs current code, and an offline page runs the last code it saw
+// requests go network first: a good response refreshes the cache, a failed fetch answers from it, a miss rethrows
 // install precaches options.precache and skips waiting; activate drops other versions' caches and claims clients
 // only same-origin GET requests are touched; everything else goes straight to the network
 // the cache name is prefix + version, so a version bump is the whole upgrade story
-// network first: every good same-origin GET refreshes the cache, which answers when the fetch fails
-// a version bump deletes older caches; connected pages always run current code
+// a version bump deletes older caches; a connected page runs current code, an offline one the last code it saw
 
 // register the cache handlers on a worker global scope
 export function installCache(scope, options = {}) {

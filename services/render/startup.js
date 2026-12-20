@@ -6,8 +6,8 @@
 // INVARIANTS
 // createRendererFor tries preferred, then webgl2, then 2d when fallback is set; strict throws instead
 // timeout (ms) abandons a stalled init
-// a canvas a failed backend left clean goes to the next; a claimed one is swapped for a fresh canvas with every attribute
-// but its size (id, class, style, aria and data among them); listeners stay with the old one
+// a canvas a failed backend left clean goes to the next; a claimed one is swapped for a fresh canvas
+// the fresh canvas copies every attribute but its size (id, class, style, aria, data); listeners stay with the old one
 // use the canvas it returns for input and listeners
 // strict boot throws instead of falling back
 // onFallback reports the backend it settled on, and the error that moved it there

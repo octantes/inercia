@@ -10,7 +10,7 @@
 // textureReady is false for disposed or unknown handles
 // ready resolves synchronously because 2d has no async boot
 // instances, render targets and effects are tracked handles that validate like the GPU ones and draw nothing
-// nothing is drawn: render reports zero draw calls and triangles, so a game landing here can tell and say so
+// nothing is drawn: render reports zero draw calls and triangles, so a game landing here can tell the player
 
 import { VALID_MODES, packInstances, skinAttributes, INSTANCE_FLOATS } from "./common.js";
 

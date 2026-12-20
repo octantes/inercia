@@ -8,14 +8,14 @@
 // scene/collision/events may be supplied at construction or resolved from world in tick
 // createTrigger returns a handle; removeTrigger clears active state and marks it disposed
 // tick diffs current overlaps against the active set and fires enter/stay/exit once each
-// tick works in two passes: every trigger finds what it holds against the same world, then events fire, so a hook
-// that moves something or adds a trigger changes the next tick, never the rest of this one
-// events fire in a fixed order: every exit of the tick, then every enter, then every stay; within each, triggers in
-// creation order, and what they hold in scene order, then watched bodies in watch order; exits in the order they entered
+// tick finds what every trigger holds against one world, then fires, so a hook's changes reach the next tick, never this one
+// events fire in a fixed order: every exit of the tick, then every enter, then every stay
+// within each, triggers go in creation order, what they hold in scene order, then watched bodies in watch order
+// exits fire in the order they entered
 // a trigger removed or a body unwatched during a tick fires nothing more that tick
-// a filter, hook or emit that throws is reported as hook, counts as no match for a filter, and the tick goes on
+// a filter, hook or emit that throws is reported as hook, counts as no match for a filter, and the tick continues
 // a radius must be a finite number above 0, a size three; anything else is a TypeError at createTrigger
-// a watched body whose position is not three finite numbers holds nothing and is reported as body, once until it is
+// a watched body whose position is not three finite numbers holds nothing, and is reported as body once until it is again
 // body names and entity ids share one space: a body watched under an entity's id is reported as body
 // filters accept a function, tag array, string, or null
 // the trigger's own entity is excluded from candidates
@@ -24,8 +24,8 @@
 // the onEnter, onStay and onExit hooks get the live handle instead
 // a trigger sits on its entity, or at a fixed position when it has none; a size makes it a box there instead of a sphere
 // a box holds what its centre point is inside of; a sphere, what overlaps it (scene boxes through collision, else centres)
-// watched bodies ({ position, tags? }, a character's body) are tested by their position and reported by the name they
-// were watched under; they enter and exit like entities, and leave silently when unwatched
+// a watched body ({ position, tags? }, a character's body) is tested by its position and named as it was watched
+// watched bodies enter and exit like entities, and leave silently when unwatched
 // system props: phase "update", order 25 (after physics and camera)
 // dispose clears every trigger
 // trigger volumes fire enter/stay/exit once per transition, using collision.overlapSphere or a distance fallback
