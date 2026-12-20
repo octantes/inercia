@@ -63,6 +63,7 @@ export { createLineBatch } from "./services/render/lnbatch.js";
 export { createDebugDraw } from "./services/devtls/dbgdraw.js";
 export { createTriggers } from "./systems/trigger.js";
 export { createBehaviours } from "./systems/behavr.js";
+export { createTimelines } from "./systems/timeln.js";
 export { createEvents } from "./services/state/events.js";
 export { createSky } from "./services/render/skybox.js";
 export { createCapture } from "./services/devtls/capture.js";

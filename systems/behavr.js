@@ -15,7 +15,7 @@
 // a node type is code a graph only names: the built-in types plus options.nodes, which never replace one
 // a type describes itself for tools: its doc, its ports (inputs, outputs), what each carries (docs) and its values' specs
 // a value spec is { kind, default, values, doc, names }; nodeTypes() hands every type out as plain data
-// names says what a string value names: "event", "store key", "light", "graph", or anything a game's own type names
+// names says what a string value names: "event", "store key", "light", "graph", "timeline", or a game's own kind
 // an event is queued as it is emitted and delivered by the next tick, so one emitted during a tick never recurses
 // tick runs waits first, then the queue in arrival order: graphs in the order they were set, on nodes in file order
 // values travel wires breadth first in file order, within the tick that sent them
@@ -34,6 +34,7 @@
 // snapshot() is plain data when the queued payloads are, and restore(snapshot) resumes the same run
 // an on node sends the event's payload as is; events of one type are told apart by a compare after it, never by the on node
 // a light node finds its light through lighting.getLight, by the id or name the graph gives it
+// a timeline node plays through timelines.play, so a timeline whose needs fail is refused there, never forced
 // a graph is known once taken; setGraph(id, graph, { run: false }) knows it without running it, so it can be used
 // a use node runs a known graph inside its own: its ports are the used graph's input and output nodes, by name
 // each use is its own copy, with its own state; its on nodes, waits and chance run like any graph's
@@ -235,6 +236,19 @@ const BUILTIN = {
       light.visible = port === "toggle" ? !light.visible : port === "on";
     },
   },
+  timeline: {
+    doc: "plays a timeline when its needs hold, or stops it; sends what arrived on started or refused",
+    inputs: ["play", "stop"],
+    outputs: ["started", "refused"],
+    docs: { play: "plays it from the start", stop: "stops it where it is", started: "it started playing", refused: "its needs did not hold" },
+    values: { timeline: { kind: "string", names: "timeline", doc: "the timeline's id" } },
+    needs: ["timelines"],
+    receive: (port, v, node, out, env) => {
+      if (port === "stop") { env.timelines.stop(node.values.timeline); return; }
+
+      out(env.timelines.play(node.values.timeline) ? "started" : "refused", v);
+    },
+  },
 };
 
 // whether a value fits a node value's kind
@@ -254,7 +268,8 @@ export function createBehaviours(options) {
   const held = new Map();            // graph id -> { graph, run }, waiting for graphs it uses
   const waiting = new Map();         // copy id -> { id, self }, attached before its graph was known
   const subscribed = new Map();      // event type -> unsubscribe
-  const env = { events: options.events ?? null, store: options.store ?? null, lighting: options.lighting ?? null, random: null };
+  const env = { events: options.events ?? null, store: options.store ?? null, lighting: options.lighting ?? null,
+    timelines: options.timelines ?? null, random: null };
 
   const tracers = new Set();
 
@@ -613,7 +628,10 @@ export function createBehaviours(options) {
     env.events ??= world?.events ?? null;
     env.store ??= world?.store ?? null;
     env.lighting ??= world?.lighting ?? null;
+    env.timelines ??= world?.timelines ?? null;
+
     if (subscribed.size === 0) follow();
+
     ticks++;
 
     const record = tracers.size || options.trace ? { tick: ticks, waits: [], events: [], next: [], dropped } : null;
@@ -824,6 +842,11 @@ defineFactory(createBehaviours, {
       kind: "capability",
       of: "lights",
       doc: "the lights light nodes turn on and off"
+    },
+    timelines: {
+      kind: "capability",
+      of: "timeln",
+      doc: "the timelines timeline nodes play and stop"
     },
     graphs: {
       kind: "value",
