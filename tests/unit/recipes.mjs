@@ -66,6 +66,7 @@ export function factoryRecipes() {
     createDebugDraw: (extra) => engine.createDebugDraw({ renderer: renderer(), ...extra }),
     createTriggers: (extra) => engine.createTriggers({ scene: scene(), ...extra }),
     createBehaviours: (extra) => engine.createBehaviours({ ...extra }),
+    createTimelines: (extra) => engine.createTimelines({ ...extra }),
     createEvents: (extra) => engine.createEvents({ ...extra }),
     createSky: (extra) => engine.createSky({ renderer: renderer(), ...extra }),
     createCapture: (extra) => engine.createCapture({ canvas: makeCaptureCanvas(), ...extra }),

@@ -538,3 +538,30 @@ test("a copy reads {self} in the graphs it uses too", async () => {
   b.tick({});
   assert.equal(store.get("ana.seen"), 7);
 });
+
+test("a timeline node plays a timeline when its needs hold, and says when they don't", async () => {
+  const { createTimelines } = await import("../../systems/timeln.js");
+  const events = createEvents();
+  const store = createStore();
+  const timelines = createTimelines({ events, store });
+  const b = createBehaviours({ events, store, timelines });
+  const random = createRandom({ seed: 1 });
+
+  timelines.setTimeline("dusk", { length: 1, needs: [{ key: "act", op: "==", to: 2 }], tracks: [] });
+  b.setGraph("g", {
+    nodes: [
+      { id: "on", type: "on", values: { event: "go" } },
+      { id: "tl", type: "timeline", values: { timeline: "dusk" } },
+      { id: "no", type: "set", values: { key: "refused" } },
+    ],
+    wires: [{ from: ["on", "out"], to: ["tl", "play"] }, { from: ["tl", "refused"], to: ["no", "in"] }],
+  });
+  events.emit("go", 1);
+  b.tick({ random }, {});
+  assert.equal(store.get("refused"), 1);
+  assert.equal(timelines.playing("dusk"), null);
+  store.set("act", 2);
+  events.emit("go", 2);
+  b.tick({ random }, {});
+  assert.equal(timelines.playing("dusk").time, 0);
+});
