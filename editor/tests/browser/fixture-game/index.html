@@ -6,4 +6,35 @@ const res = await fetch("./project/levels/main.json", { cache: "no-store" });
 const level = res.ok ? await res.json() : { rooms: [] };
 document.title = "rooms:" + level.rooms.length;
 console.warn("fixture loaded " + level.rooms.length + " rooms from " + new URLSearchParams(location.search).get("camera"));
+</script>
+<script type="module">
+// timelines, as a game answers the timeline tool: loaded on demand, live files taken, asks answered from its own engine
+import { createTimelines, createStore } from "/inercia/index.js";
+const store = createStore();
+const timelines = createTimelines({ store, sources: { fixture: { glow: 0 } } });
+window.fixture = { store, timelines };
+const tell = (m) => parent.postMessage(m, location.origin);
+const at = (id, extra = {}) => tell({ editor: "timeline-at", id, time: timelines.playing(id)?.time ?? null, playing: !!timelines.playing(id), ...extra });
+const load = async (id) => {
+  if (timelines.timelines().includes(id)) return;
+  const res = await fetch("./project/timelines/" + id + ".json", { cache: "no-store" });
+  if (res.ok) timelines.setTimeline(id, await res.json());
+};
+addEventListener("message", async (e) => {
+  const m = e.data;
+  if (e.origin !== location.origin) return;
+  if (m?.editor === "live" && /^timelines\/[\w-]+\.json$/.test(m.path)) timelines.setTimeline(m.path.slice(10, -5), m.data);
+  if (m?.editor !== "timeline") return;
+  if (m.action === "sources") { tell({ editor: "timeline-sources", sources: timelines.sources() }); return; }
+  await load(m.id);
+  if (m.action === "prepare") at(m.id, { refused: !timelines.prepare(m.id) });
+  if (m.action === "stop") { timelines.stop(m.id); at(m.id); }
+  if (m.action === "seek") { timelines.seek(m.id, m.t); at(m.id, { time: m.t }); }
+});
+tell({ editor: "timeline-sources", sources: timelines.sources() });
+setInterval(() => {
+  const was = timelines.timelines().filter((id) => timelines.playing(id));
+  timelines.tick({ stepTime: 0.1 });
+  for (const id of was) at(id);
+}, 100);
 </script></body></html>

@@ -64,6 +64,11 @@
     about: "behaviours are the game's logic, wired as nodes - each a draft until set to run", create: { kind: "behaviour", nodes: [], wires: [] },
     thumb: (b) => graphThumb(b),
     sub: (b) => { const n = Array.isArray(b?.nodes) ? b.nodes.length : 0; return "behaviour · " + n + (n === 1 ? " node" : " nodes"); },
+  }, {
+    id: "timelines", label: "timelines", noun: "timeline", network: false, create: { kind: "timeline", length: 4, loop: false, needs: [], tracks: [] },
+    about: "timelines are values eased over seconds and events cued in time, played when their needs hold - open one to scrub it in the game",
+    thumb: (t) => timelineThumb(t),
+    sub: (t) => "timeline · " + (Number.isFinite(t?.length) ? t.length + " s" : "?") + (t?.loop ? " · loops" : ""),
   }];
 
   // what the editor knows about a kind (kinds.js), by its folder
@@ -144,6 +149,17 @@
       updated: now };
   };
 
+  // a timeline's board: the timeline tool over the game it plays in
+  const timelineRec = async (id, name) => {
+    const blank = await (await fetch("/scavenger/patchbay.html", { cache: "no-store" })).text();
+    const items = `<scv-item style="left: 40px; top: 40px;" data-scv-id="timeline"><scv-inercia-timeline data-x-name="${name}"></scv-inercia-timeline></scv-item>`
+      + `<scv-item style="left: 40px; top: 520px;" data-scv-id="play"><scv-inercia-play></scv-inercia-play></scv-item>`;
+    const html = blank.replace(/(<scv-patchbay\b[^>]*>)/i, "$1" + items);
+    const now = Date.now();
+
+    return { id, title: name + " (timeline)", kind: "board", blob: new Blob([html], { type: "text/html" }), created: now, updated: now };
+  };
+
   // a level's board: its plan tools on its own files, the behaviours it runs, and the game in it
   const levelRec = async (id, name) => {
     const blank = await (await fetch("/scavenger/patchbay.html", { cache: "no-store" })).text();
@@ -220,6 +236,7 @@
     if (kindId === "behaviours") return name && !view ? behaviourRec(id, name) : undefined;
     if (kindId === "assets") return name && !view ? assetRec(id, decodeURIComponent(name).replaceAll("~", "/")) : undefined;
     if (kindId === "levels") return name && !view ? levelRec(id, name.replace(/[^a-z0-9_-]/gi, "")) : undefined;
+    if (kindId === "timelines") return name && !view ? timelineRec(id, name.replace(/[^a-z0-9_-]/gi, "")) : undefined;
 
     const kind = await kindOf(kindId);
     if (!kind || !name || (view && view !== "network")) return undefined;
@@ -295,6 +312,23 @@
     return "data:image/svg+xml,"
       + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 240 150"><rect width="240" height="150" fill="#1B1C1C"/>'
       + paths + "</svg>");
+  };
+
+  // a timeline as a card thumbnail: a row per track, its clips as bars and its cues as ticks, up to its length
+  const timelineThumb = (t) => {
+    const tracks = Array.isArray(t?.tracks) ? t.tracks.slice(0, 8) : [];
+    const len = Math.max(0.5, Number.isFinite(t?.length) ? t.length : 1, ...tracks.flatMap((tr) => (tr.clips ?? []).map((c) => c.at + c.length)));
+    const h = 110 / Math.max(4, tracks.length), x = (s) => 20 + (s / len) * 200;
+    const marks = tracks.map((tr, i) => {
+      const y = 20 + i * h;
+      return (tr.clips ?? []).map((c) => `<rect x="${x(c.at)}" y="${y + 2}" width="${Math.max(2, x(c.at + c.length) - x(c.at))}" height="${h - 4}" rx="2"`
+        + ` fill="#986C98" fill-opacity=".45" stroke="#986C98"/>`).join("")
+        + (tr.cues ?? []).map((c) => `<line x1="${x(c.at)}" x2="${x(c.at)}" y1="${y + 2}" y2="${y + h - 2}" stroke="#8AB6BB" stroke-width="2"/>`).join("");
+    }).join("");
+
+    return "data:image/svg+xml,"
+      + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 240 150"><rect width="240" height="150" fill="#1B1C1C"/>'
+      + `<line x1="${x(t?.length ?? 1)}" x2="${x(t?.length ?? 1)}" y1="14" y2="136" stroke="#D8DADE" stroke-opacity=".4"/>` + marks + "</svg>");
   };
 
   // a behaviour as a card thumbnail: its nodes where they sit on the board, its wires between them

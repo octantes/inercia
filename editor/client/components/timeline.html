@@ -1,0 +1,75 @@
+<!-- inercia timeline: one timeline file, its tracks, clips, keys and cues on a ruler in seconds, scrubbed and played in the game -->
+<template data-scv-comp="inercia-timeline">
+<style>
+  :host { display: block; font: var(--fs-a, 12px)/1.45 var(--font-mono, monospace); color: var(--text-base, #AAABAC); --head: 190px; }
+  .box { background: var(--background-sunk); border: 1px solid var(--border); border-radius: var(--corner-high, 8px); width: 980px; outline: none;
+    user-select: none; }
+  .bar, .needs, .foot, .inspect { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 8px; }
+  .bar { border-bottom: 1px solid var(--border); }
+  .bar b { margin-right: auto; }
+  .needs { border-bottom: 1px solid var(--border); color: var(--text-dim); }
+  .needs ul { display: contents; list-style: none; }
+  .needs li { display: flex; gap: 4px; align-items: center; color: var(--text-base); }
+  .foot, .inspect { border-top: 1px solid var(--border); }
+  .inspect:empty { display: none; }
+  .note { color: var(--text-dim); }
+  button, select, input { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px);
+    padding: 2px 6px; font: inherit; }
+  button { cursor: pointer; }
+  input[type=number] { width: 64px; }
+  input.wide { width: 220px; }
+  .row { display: flex; height: 26px; border-bottom: 1px solid var(--border); }
+  .row.ruler { height: 20px; cursor: col-resize; }
+  .head { flex: none; width: var(--head); display: flex; align-items: center; gap: 4px; padding: 0 6px; overflow: hidden; white-space: nowrap;
+    border-right: 1px solid var(--border); }
+  .head span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .head.sel { background: var(--background-raised); }
+  .head button { padding: 0 4px; }
+  .lane { position: relative; flex: 1; overflow: hidden; container-type: inline-size; }
+  .tick { position: absolute; top: 0; bottom: 0; left: calc(var(--t) / var(--view) * 100cqw); padding-left: 3px; font-size: 10px; line-height: 20px;
+    border-left: 1px solid var(--border); color: var(--text-dim); }
+  .end { position: absolute; top: 0; bottom: 0; left: calc(var(--t) / var(--view) * 100cqw); right: 0; background: var(--background-base, #111);
+    opacity: .55; pointer-events: none; }
+  .clip { position: absolute; top: 3px; bottom: 3px; left: calc(var(--at) / var(--view) * 100cqw); width: max(4px, calc(var(--len) / var(--view) * 100cqw));
+    background: color-mix(in srgb, #986C98 45%, transparent); border: 1px solid #986C98; border-radius: 3px; box-sizing: border-box; cursor: grab; }
+  .clip.sel { border-color: #D8DADE; }
+  .grip { position: absolute; top: 0; bottom: 0; right: 0; width: 6px; cursor: e-resize; }
+  .key { position: absolute; top: calc(50% - 4px); left: calc(var(--t) / var(--len) * 100% - 4px); width: 7px; height: 7px; transform: rotate(45deg);
+    background: #D8DADE; cursor: ew-resize; }
+  .key.sel { background: #8AB6BB; outline: 1px solid #D8DADE; }
+  .cue { position: absolute; top: 3px; bottom: 3px; left: calc(var(--at) / var(--view) * 100cqw); border-left: 2px solid #8AB6BB; padding-left: 3px;
+    font-size: 10px; white-space: nowrap; cursor: ew-resize; }
+  .cue.sel { border-left-color: #D8DADE; color: #D8DADE; }
+  .playhead { position: absolute; top: 0; bottom: 0; width: 1px; left: calc(var(--t) / var(--view) * 100cqw); background: #D8DADE; pointer-events: none; }
+  .tracks { position: relative; }
+  .empty { padding: 10px 8px; color: var(--text-dim); }
+</style>
+<div class="box" tabindex="0">
+  <div class="bar">
+    <b data-x-title>timeline</b>
+    <label title="how long it plays, in seconds">length <input type="number" min="0.1" step="0.1" data-x-length> s</label>
+    <label title="whether it starts again at its end"><input type="checkbox" data-x-loop> loop</label>
+    <button data-x-play title="make its needs true in the running game, then play it there">play in game</button>
+    <button data-x-stop title="stop it in the running game">stop</button>
+    <span class="note" data-x-note></span>
+  </div>
+  <div class="needs"><span title="store conditions that must hold before it can play">needs</span><ul data-x-needs></ul>
+    <button data-x-need title="add a store condition">+ need</button></div>
+  <div class="row ruler"><div class="head note">seconds</div><div class="lane" data-x-ruler></div></div>
+  <div class="tracks" data-x-tracks></div>
+  <div class="foot">
+    <input class="wide" list="x-targets" placeholder="source.path, as store.fog" data-x-target
+      title="what the new track writes: a store key or a game source's value">
+    <button data-x-value>+ value track</button>
+    <button data-x-cues title="a track of cues, each emitting an event as the playhead crosses it">+ event track</button>
+    <span class="note">double-click a lane to add a clip or cue, a clip to add a key; drag to move, the clip's right edge to resize; alt for free time</span>
+  </div>
+  <div class="inspect" data-x-inspect></div>
+  <datalist id="x-targets" data-x-targets></datalist>
+  <datalist id="x-keys" data-x-keys></datalist>
+  <datalist id="x-events" data-x-events></datalist>
+</div>
+<script>
+import('editor/components/timeline.js').then((m) => m.mount({ root, host, emit, signal }), (e) => console.warn('[inercia] timeline', e));
+</script>
+</template>

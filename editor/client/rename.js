@@ -10,6 +10,7 @@
 // files is a Map of project path -> parsed json; only changed files are returned, each as its whole new data
 // a character is named by extends, a rig's target and a level's placed characters
 // a rig is named by extends and a character's rig; a behaviour by behaviours lists and use nodes
+// a timeline is named by the timeline nodes of behaviours
 // a name is lowercase letters, digits, - and _, starting with a letter or a digit
 // applyRename writes the new file, then every file naming the old one, then removes the old one
 // each write goes over the version it was read at; a file changed meanwhile stops the rename and is named
@@ -63,6 +64,10 @@ export function renames(folder, from, to, files) {
     if (folder === "behaviours") {
       if (path.startsWith("characters/") || /^levels\/[\w-]+\.json$/.test(path)) fixList(next, "behaviours");
       if (path.startsWith("behaviours/")) for (const n of Array.isArray(next.nodes) ? next.nodes : []) if (n?.type === "use") fix(n.values, "graph");
+    }
+
+    if (folder === "timelines" && path.startsWith("behaviours/")) {
+      for (const n of Array.isArray(next.nodes) ? next.nodes : []) if (n?.type === "timeline") fix(n.values, "timeline");
     }
 
     if (changed) out.push({ path, data: next });

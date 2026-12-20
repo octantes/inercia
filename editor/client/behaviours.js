@@ -6,7 +6,7 @@
 //   textOf(type, values) -> string; valuesOf(type, text, desc) -> { values } | { problem };
 //   toBoard(data, types, library?) -> patchbay markup; boardNodes(data) -> [{ [attribute]: value }];
 //   fromBoard(records, types, library?) -> { data, ids, problems }; portsOf(graph) -> { inputs, outputs };
-//   suggestions(files, manifests?) -> { event, light, "store key", graph, trigger, character }
+//   suggestions(files, manifests?) -> { event, light, "store key", graph, trigger, character, timeline }
 
 // INVARIANTS
 // a file is project/behaviours/<id>.json: { version, kind: "behaviour", nodes, wires }
@@ -29,6 +29,7 @@
 // a use node runs another behaviour, as the type "bh-use--<id>" with that behaviour's inputs and outputs as ports
 // library is { id: behaviour file }, every behaviour of the project
 // given places.behaviours, a use of a missing behaviour, or one leading back to itself, is an error
+// given places.timelines, a timeline node naming a missing timeline is an error
 
 // one behaviour system with no capabilities, kept per engine, only for its check and its node types
 const checkers = new WeakMap();
@@ -113,6 +114,10 @@ export function checkBehaviour(path, data, engine, places = null) {
 
     if (places?.lights && node?.type === "light" && typeof node.values?.light === "string" && !places.lights.has(node.values.light)) {
       say("warning", `node "${node.id}" names light "${node.values.light}", which no level has`);
+    }
+
+    if (places?.timelines && node?.type === "timeline" && typeof node.values?.timeline === "string" && !places.timelines.has(node.values.timeline)) {
+      say("error", `node "${node.id}" plays timeline "${node.values.timeline}", which does not exist`);
     }
   }
 
@@ -358,7 +363,7 @@ export function fromBoard(records, types, library = {}) {
 
 // the names the project and the engine give for each kind of thing a value can name -> { [names]: [name] }
 export function suggestions(files, manifests = []) {
-  const out = { event: new Set(), light: new Set(), "store key": new Set(), graph: new Set(), trigger: new Set(), character: new Set() };
+  const out = { event: new Set(), light: new Set(), "store key": new Set(), graph: new Set(), trigger: new Set(), character: new Set(), timeline: new Set() };
 
   for (const m of manifests) for (const e of m?.events ?? []) out.event.add(e);
 
@@ -379,6 +384,19 @@ export function suggestions(files, manifests = []) {
     const character = /^characters\/([\w-]+)\.json$/.exec(path);
 
     if (character) out.character.add(character[1]);
+
+    const timeline = /^timelines\/([\w-]+)\.json$/.exec(path);
+
+    if (timeline) {
+      out.timeline.add(timeline[1]);
+
+      for (const tr of Array.isArray(data?.tracks) ? data.tracks : []) {
+        for (const c of Array.isArray(tr?.cues) ? tr.cues : []) if (typeof c?.event === "string") out.event.add(c.event);
+        if (typeof tr?.target === "string" && tr.target.startsWith("store.")) out["store key"].add(tr.target.slice(6));
+      }
+
+      for (const n of Array.isArray(data?.needs) ? data.needs : []) if (typeof n?.key === "string") out["store key"].add(n.key);
+    }
   }
 
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, [...v].filter(Boolean).sort()]));

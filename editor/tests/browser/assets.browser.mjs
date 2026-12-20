@@ -64,7 +64,7 @@ test("assets: imported into their sections with provenance, seen on their page, 
     await page.waitFor(`!!document.querySelector('.board-card[data-id="import/images"]')`);
     const rail = await page.evaluate(`[...document.querySelectorAll('#rail-tabs > *')].map((e) => e.tagName === 'H4' ? '#' + e.textContent
       : e.dataset.tab).join(' ')`);
-    assert.equal(rail, "#authoring characters levels #assets images audio other");
+    assert.equal(rail, "#authoring characters levels timelines #assets images audio other");
 
     // import through the picker: a picture into images, a sound into audio whatever tab it was picked on, nothing opened
     const pic = png(2, 3).toString("base64");

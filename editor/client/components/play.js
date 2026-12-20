@@ -10,9 +10,11 @@
 // a reload waits for queued writes to land, so the frame never shows an edit older than the board
 // while following, a saved change or a server restart reloads the frame, at most once per 400 ms
 // boards and the library never reload it
-// a behaviour, character or rig file is posted to the running game instead: { editor: "live", path, data }
+// a behaviour, character, rig or timeline file is posted to the running game instead: { editor: "live", path, data }
 // what is posted is resolved through its extends chain, and the game applies it without a reload
 // an unsaved state broadcast on the session as "live" is posted too, so a drag arrives before the file
+// a timeline tool's asks go to the game as { editor: "timeline", id, action, t? }
+// the game's timeline-at and timeline-sources answers, from its frame and origin only, go back on the session
 // stopped means no frame at all: no gpu, no audio, nothing running
 // the frame emits "reloaded" out of the component each time it loads
 // an unreadable cameras file is expected while it is being edited: the list shows only the player
@@ -39,7 +41,7 @@ export function mount({ root, host, emit, signal }) {
     if (!frame) {
       frame = document.createElement("iframe");
       frame.allow = "fullscreen; pointer-lock; gamepad; autoplay";
-      frame.addEventListener("load", () => { note.textContent = "running, load " + ++loads; emit("reloaded"); }, { signal });
+      frame.addEventListener("load", () => { note.textContent = "running, load " + ++loads; emit("reloaded"); tell({ action: "sources" }); }, { signal });
       stage.replaceChildren(frame);
       toggle.textContent = "stop";
     }
@@ -61,7 +63,7 @@ export function mount({ root, host, emit, signal }) {
   // a project change while following
   const changed = (c) => {
     if (!frame || !follow.checked || c.path.startsWith("boards/") || c.path === "boards.json" || c.path === "library.json") return;
-    if (/^(behaviours|characters|rigs)\/[\w-]+\.json$/.test(c.path)) { live(c.path); return; }
+    if (/^(behaviours|characters|rigs|timelines)\/[\w-]+\.json$/.test(c.path)) { live(c.path); return; }
     clearTimeout(timer);
     timer = setTimeout(start, 400);
   };
@@ -80,6 +82,21 @@ export function mount({ root, host, emit, signal }) {
   // an editor's state before it is saved
   const offLive = session.on("live", (m) => { if (m?.path && m.data) post(m.path, m.data); });
   signal.addEventListener("abort", offLive);
+
+  // a timeline tool's ask, to the game: { editor: "timeline", id, action, t? }
+  const tell = (m) => { try { frame?.contentWindow?.postMessage({ ...m, editor: "timeline" }, "/"); } catch (e) { console.warn("[inercia] play", e); } };
+  const offTimeline = session.on("timeline", (m) => {
+    if (frame) tell(m);
+    else session.broadcast("timeline-at", { id: m?.id, time: null, playing: false, none: true });
+  });
+  signal.addEventListener("abort", offTimeline);
+
+  // the game's answers, from this frame and its origin only (a srcdoc board has none of its own), back on the session
+  window.addEventListener("message", (e) => {
+    const m = e.data;
+    if (!frame || e.source !== frame.contentWindow || e.origin !== new URL(frame.src, document.baseURI).origin) return;
+    if (m?.editor === "timeline-at" || m?.editor === "timeline-sources") session.broadcast(m.editor, m);
+  }, { signal });
 
   // the camera list follows the level's cameras file
   const fillCameras = (text) => {

@@ -13,11 +13,12 @@
 // project checks rerun on every project change
 // every .json must parse, level rooms pass validateRooms, placed things have unique ids and finite positions
 // every instance file resolves its extends chain and fits its factory's manifest
-// every behaviour file passes inercia's behavr check
+// every behaviour file passes inercia's behavr check, and every timeline file its timeln check
 // the component emits the number of errors, warnings left out, whenever it changes
 
 import { KINDS, resolve, checkInstance } from "editor/kinds.js";
 import { checkBehaviour } from "editor/behaviours.js";
+import { checkTimeline } from "editor/timelines.js";
 import { session } from "editor/session.js";
 
 // the problems in a project's files -> Promise<[{ level, from, text }]>
@@ -38,6 +39,7 @@ export async function checkProject(files, read, validateRooms, engine) {
 
   const lights = new Set();
   const behaviours = [];
+  const timelines = [];
 
   for (const f of files.filter((f) => f.path.endsWith(".json"))) {
     let json;
@@ -49,6 +51,7 @@ export async function checkProject(files, read, validateRooms, engine) {
     }
 
     if (f.path.startsWith("behaviours/")) behaviours.push([f.path, json]);
+    if (/^timelines\/[\w-]+\.json$/.test(f.path)) timelines.push([f.path, json]);
     if (Array.isArray(json?.lights)) for (const l of json.lights) if (typeof l?.id === "string") lights.add(l.id);
 
     for (const key of ["lights", "cameras", "props", "triggers"]) {
@@ -69,7 +72,10 @@ export async function checkProject(files, read, validateRooms, engine) {
 
   const library = new Map(behaviours.map(([path, json]) => [path.slice(11, -5), json]));
 
-  for (const [path, json] of engine ? behaviours : []) out.push(...checkBehaviour(path, json, engine, { lights, behaviours: library }));
+  const names = new Set(timelines.map(([path]) => path.slice(10, -5)));
+
+  for (const [path, json] of engine ? behaviours : []) out.push(...checkBehaviour(path, json, engine, { lights, behaviours: library, timelines: names }));
+  for (const [path, json] of engine?.createTimelines ? timelines : []) out.push(...checkTimeline(path, json, engine));
 
   return out;
 }

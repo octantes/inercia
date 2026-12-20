@@ -17,7 +17,8 @@ import { nodeTypes, textOf, valuesOf, portsOf, suggestions } from "editor/behavi
 // every project file the pickers read, parsed
 async function projectFiles() {
   const res = await fetch("/api/files", { cache: "no-store" }).then((r) => r.json()).catch(() => ({ files: [] }));
-  const paths = (res.files ?? []).map((f) => f.path ?? f).filter((p) => /^(behaviours\/[\w-]+|levels\/[\w-]+\.(lights|triggers)|characters\/[\w-]+)\.json$/.test(p));
+  const want = /^((behaviours|timelines|characters)\/[\w-]+|levels\/[\w-]+\.(lights|triggers))\.json$/;
+  const paths = (res.files ?? []).map((f) => f.path ?? f).filter((p) => want.test(p));
   return new Map(await Promise.all(paths.map(async (p) => [p, await session.file(p).json(null)])));
 }
 
