@@ -56,6 +56,14 @@ createOrchestrator({
 
 Without a bundler, the engine runs as is, through an import map.
 
+### The editor
+
+inercia comes with its editor: an infinite canvas where a game's levels, characters, behaviours and assets are authored as plain files in its `project/` folder, while the game runs beside them. It is opt in - the engine never loads it, and a game that does not use it ships none of it:
+
+```
+npx inercia path/to/game
+```
+
 To work on the engine itself, the full guide is in **[contributing](CONTRIBUTING.md)**.
 
 ## Architecture

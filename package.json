@@ -1,7 +1,7 @@
 {
   "name": "inercia",
   "version": "1.0.0",
-  "description": "a native web game engine: factories with manifests, a deterministic loop, webgl2 with webgpu and 2d backends",
+  "description": "a native web game engine and its editor: factories with manifests, a deterministic loop, webgl2, webgpu and 2d backends, an infinite canvas",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -21,11 +21,16 @@
   ],
   "type": "module",
   "main": "index.js",
+  "bin": {
+    "inercia": "editor/bin/editor.mjs"
+  },
   "exports": {
     ".": "./index.js",
     "./serve": "./serve.mjs",
     "./testing/driver.mjs": "./tests/chrome/driver.mjs",
-    "./testing/pngread.mjs": "./tests/chrome/pngread.mjs"
+    "./testing/pngread.mjs": "./tests/chrome/pngread.mjs",
+    "./editor": "./editor/server/server.mjs",
+    "./editor/project": "./editor/server/project.mjs"
   },
   "files": [
     "index.js",
@@ -34,11 +39,16 @@
     "services",
     "serve.mjs",
     "tests/chrome/driver.mjs",
-    "tests/chrome/pngread.mjs"
+    "tests/chrome/pngread.mjs",
+    "editor/bin",
+    "editor/server",
+    "editor/client",
+    "editor/vendor"
   ],
   "scripts": {
     "serve": "node serve.mjs",
+    "editor": "node editor/bin/editor.mjs",
     "test": "node --test",
-    "test:browser": "node --test --test-concurrency=1 \"tests/chrome/*.browser.mjs\""
+    "test:browser": "node --test --test-concurrency=1 \"tests/chrome/*.browser.mjs\" \"editor/tests/browser/*.browser.mjs\""
   }
 }

@@ -1,0 +1,31 @@
+<!-- inercia world: the sun, the ambient light and the background, for every level -->
+<template data-scv-comp="inercia-world">
+<style>
+  :host { display: block; font: var(--fs-a, 12px)/1.45 var(--font-mono, monospace); color: var(--text-base, #AAABAC); }
+  .box { background: var(--background-sunk); border: 1px solid var(--border); border-radius: var(--corner-high, 8px); padding: 10px; width: 280px; display: grid; gap: 7px; }
+  label { display: grid; grid-template-columns: 82px 1fr 44px; gap: 6px; align-items: center; }
+  label.pair { grid-template-columns: 82px 1fr; }
+  input[type=range] { width: 100%; accent-color: var(--input); }
+  input[type=color] { width: 100%; height: 22px; padding: 0; background: none; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); }
+  output { text-align: right; color: var(--text-dim); }
+  h4 { margin: 4px 0 0; font-weight: 600; color: var(--text-dim); }
+  .head { display: flex; justify-content: space-between; }
+</style>
+<div class="box">
+  <div class="head"><b>world</b><span data-x-note class="dim"></span></div>
+  <h4>sun</h4>
+  <label>azimuth <input type="range" min="0" max="360" step="5" data-x-k="sun.azimuth"><output></output></label>
+  <label>elevation <input type="range" min="2" max="90" step="1" data-x-k="sun.elevation"><output></output></label>
+  <label>intensity <input type="range" min="0" max="3" step="0.05" data-x-k="sun.intensity"><output></output></label>
+  <label class="pair">colour <input type="color" data-x-k="sun.color"></label>
+  <label class="pair">shadows <input type="checkbox" data-x-k="sun.shadows"></label>
+  <h4>ambient</h4>
+  <label>intensity <input type="range" min="0" max="2" step="0.05" data-x-k="ambient.intensity"><output></output></label>
+  <label class="pair">colour <input type="color" data-x-k="ambient.color"></label>
+  <h4>background</h4>
+  <label class="pair">colour <input type="color" data-x-k="background"></label>
+</div>
+<script>
+import('editor/components/world.js').then((m) => m.mount({ root, host, emit, signal }), (e) => console.warn('[inercia] world', e));
+</script>
+</template>

@@ -1,0 +1,42 @@
+<!-- inercia asset: one asset of the project, seen, its provenance kept, what uses it -->
+<template data-scv-comp="inercia-asset">
+<style>
+  :host { display: block; font: var(--fs-a, 12px)/1.45 var(--font-mono, monospace); color: var(--text-base, #AAABAC); }
+  .box { background: var(--background-sunk); border: 1px solid var(--border); border-radius: var(--corner-high, 8px); overflow: hidden; width: 520px; }
+  .bar { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  .bar span { flex: 1; color: var(--text-dim); text-align: right; }
+  .view { display: grid; place-items: center; min-height: 120px; max-height: 420px; background: #100F0F; overflow: auto; padding: 12px; }
+  .view img { image-rendering: pixelated; }
+  .view audio { width: 100%; }
+  .body { padding: 8px; display: grid; grid-template-columns: 90px 1fr; gap: 6px 8px; align-items: center; }
+  .body > b { font-weight: normal; color: var(--text-dim); }
+  input, select, textarea { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 2px 6px; font: inherit; box-sizing: border-box; width: 100%; }
+  textarea { min-height: 54px; resize: vertical; }
+  [hidden] { display: none !important; }
+  h5 { grid-column: 1 / -1; margin: 6px 0 0; font-weight: normal; color: var(--text-dim); letter-spacing: .08em; }
+  ul { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; }
+  .foot { display: flex; gap: 8px; padding: 6px 8px; border-top: 1px solid var(--border); justify-content: flex-end; }
+  button { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 2px 8px; font: inherit; cursor: pointer; }
+</style>
+<div class="box">
+  <div class="bar"><b data-x-title>asset</b><span data-x-note>loading</span></div>
+  <div class="view" data-x-view></div>
+  <div class="body">
+    <h5>provenance</h5>
+    <b>source</b><select data-x-field="source"><option>imported</option><option>drawn</option><option>generated</option></select>
+    <b>from</b><input data-x-field="from" spellcheck="false" title="the file it was imported from, or what it was made from">
+    <b>at</b><input data-x-field="at" readonly>
+    <b data-x-gen>workflow</b><input data-x-gen data-x-field="workflow" spellcheck="false">
+    <b data-x-gen>seed</b><input data-x-gen data-x-field="seed" spellcheck="false">
+    <b data-x-gen>models</b><input data-x-gen data-x-field="models" spellcheck="false" title="comma separated">
+    <b data-x-gen>settings</b><textarea data-x-gen data-x-field="settings" spellcheck="false" title="json"></textarea>
+    <b>notes</b><textarea data-x-field="notes"></textarea>
+    <h5>used by</h5>
+    <ul data-x-users><li>loading</li></ul>
+  </div>
+  <div class="foot"><button data-x-delete title="delete the asset and its provenance">delete</button></div>
+</div>
+<script>
+import('editor/components/asset.js').then((m) => m.mount({ root, host, emit, signal }), (e) => console.warn('[inercia] asset', e));
+</script>
+</template>

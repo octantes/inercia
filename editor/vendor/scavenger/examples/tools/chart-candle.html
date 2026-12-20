@@ -1,0 +1,67 @@
+<!DOCTYPE html>  <!-- scavenge.ar - © 2026 octantes.ar - SPDX-License-Identifier: Apache-2.0 -->
+<meta charset="utf-8">
+<title>chart-candle - scavenger component</title>
+<template data-scv-comp="chart-candle">
+<style>
+.cc { background: var(--background-sunk, #1A1C1C); border: 1px solid var(--border, #3A3C3C); border-radius: var(--corner-high, 8px); padding: 14px 16px 10px; font: 11px var(--font-mono, 'SF Mono', monospace); color: var(--text-dim, #888888); width: 440px; box-sizing: border-box; }
+.cc-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.cc-title { color: var(--text-base, #AAABAC); font-weight: 600; letter-spacing: 1px; }
+.cc-last { font-size: 18px; color: var(--input, #8AB6BB); }
+svg { display: block; width: 100%; height: 180px; }
+.up { fill: var(--success, #6FAC67); stroke: var(--success, #6FAC67); }
+.dn { fill: var(--danger, #985954); stroke: var(--danger, #985954); }
+</style>
+
+<div class="cc">
+  <div class="cc-head"><span class="cc-title" data-scv-slot="title">BTC / USDT</span><span class="cc-last" data-scv-slot="last">—</span></div>
+  <svg viewBox="0 0 440 180" preserveAspectRatio="none"></svg>
+</div>
+
+<script>
+const svg = root.querySelector('svg'), last = root.querySelector('[data-scv-slot=last]');
+const SAMPLES_PER = 3, MAX = 26, NS = 'http://www.w3.org/2000/svg', W = 440, H = 180;
+const candles = [];
+let cur = null, n = 0;
+const shape = (tag, attrs) => { const el = document.createElementNS(NS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); return el; };
+const draw = () => {
+  const all = cur ? candles.concat([cur]) : candles;
+  let lo = Math.min(...all.map(c => c.l)), hi = Math.max(...all.map(c => c.h));
+  if (hi === lo) { hi += 1; lo -= 1; } const pad = (hi - lo) * 0.12; lo -= pad; hi += pad;
+  const cw = W / MAX, bw = cw * 0.6, y = v => H - ((v - lo) / (hi - lo)) * H;
+  svg.replaceChildren(...all.flatMap((c, i) => {
+    const x = i * cw + cw / 2, cls = c.c >= c.o ? 'up' : 'dn', bt = y(Math.max(c.o, c.c)), bb = y(Math.min(c.o, c.c));
+    return [shape('line', { x1: x, x2: x, y1: y(c.h), y2: y(c.l), class: cls, 'stroke-width': 1 }), shape('rect', { x: x - bw / 2, y: bt, width: bw, height: Math.max(1, bb - bt), class: cls })];
+  }));
+};
+host.addEventListener('scv-receive', e => {
+  const p = parseFloat(String(e.detail).replace(/[^0-9.]/g, '')); if (isNaN(p)) return;
+  patch(last, { text: '$' + p.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) });
+  if (!cur) { cur = { o: p, h: p, l: p, c: p }; n = 1; }
+  else { cur.h = Math.max(cur.h, p); cur.l = Math.min(cur.l, p); cur.c = p; n++; }
+  if (n >= SAMPLES_PER) { candles.push(cur); if (candles.length > MAX) candles.shift(); cur = null; n = 0; }
+  draw();
+}, { signal });
+</script>
+</template>
+
+<template data-scv-preview="chart-candle">
+<div class="cc">
+  <div class="cc-head"><span class="cc-title" data-scv-slot="title">BTC / USDT</span><span class="cc-last" data-scv-slot="last">$84,210.50</span></div>
+  <svg viewBox="0 0 440 180" preserveAspectRatio="none">
+    <line class="up" x1="15.7" x2="15.7" y1="128.0" y2="162.6" stroke-width="1"></line><rect class="up" x="6.3" y="134.9" width="18.9" height="20.8"></rect>
+    <line class="dn" x1="47.1" x2="47.1" y1="117.6" y2="148.8" stroke-width="1"></line><rect class="dn" x="37.7" y="134.9" width="18.9" height="10.4"></rect>
+    <line class="up" x1="78.6" x2="78.6" y1="124.6" y2="155.7" stroke-width="1"></line><rect class="up" x="69.2" y="128.0" width="18.9" height="17.3"></rect>
+    <line class="up" x1="110.0" x2="110.0" y1="100.4" y2="134.9" stroke-width="1"></line><rect class="up" x="100.6" y="107.3" width="18.9" height="20.7"></rect>
+    <line class="dn" x1="141.4" x2="141.4" y1="96.9" y2="121.1" stroke-width="1"></line><rect class="dn" x="132.0" y="107.3" width="18.9" height="10.3"></rect>
+    <line class="up" x1="172.9" x2="172.9" y1="103.8" y2="131.5" stroke-width="1"></line><rect class="up" x="163.5" y="110.7" width="18.9" height="6.9"></rect>
+    <line class="up" x1="204.3" x2="204.3" y1="79.6" y2="117.6" stroke-width="1"></line><rect class="up" x="194.9" y="86.5" width="18.9" height="24.2"></rect>
+    <line class="dn" x1="235.7" x2="235.7" y1="72.7" y2="96.9" stroke-width="1"></line><rect class="dn" x="226.3" y="86.5" width="18.9" height="7.0"></rect>
+    <line class="up" x1="267.1" x2="267.1" y1="65.8" y2="100.4" stroke-width="1"></line><rect class="up" x="257.7" y="72.7" width="18.9" height="20.8"></rect>
+    <line class="dn" x1="298.6" x2="298.6" y1="58.9" y2="86.5" stroke-width="1"></line><rect class="dn" x="289.2" y="72.7" width="18.9" height="6.9"></rect>
+    <line class="up" x1="330.0" x2="330.0" y1="48.5" y2="83.1" stroke-width="1"></line><rect class="up" x="320.6" y="55.4" width="18.9" height="24.2"></rect>
+    <line class="dn" x1="361.4" x2="361.4" y1="38.2" y2="65.8" stroke-width="1"></line><rect class="dn" x="352.0" y="55.4" width="18.9" height="7.0"></rect>
+    <line class="up" x1="392.9" x2="392.9" y1="31.2" y2="69.3" stroke-width="1"></line><rect class="up" x="383.5" y="38.2" width="18.9" height="24.2"></rect>
+    <line class="up" x1="424.3" x2="424.3" y1="17.4" y2="45.1" stroke-width="1"></line><rect class="up" x="414.9" y="24.3" width="18.9" height="13.9"></rect>
+  </svg>
+</div>
+</template>

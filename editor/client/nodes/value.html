@@ -1,0 +1,33 @@
+<!-- inercia value: a node bound to one key of a project json file - the file is the truth, the node is its handle on the board -->
+<script type="scv/node" data-scv-node>
+defineNode({
+  name: 'project-value',
+  label: 'a value in a project file - file.json#key.path',
+  placeholder: 'settings.json#key',
+  inputType: 'text',
+  openWidth: 260,
+  icon: '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5.5 3.5c-1 0-1 .5-1 1.5v1c0 .5-.5 1-1 1 .5 0 1 .5 1 1v1c0 1 0 1.5 1 1.5M8.5 3.5c1 0 1 .5 1 1.5v1c0 .5.5 1 1 1-.5 0-1 .5-1 1v1c0 1 0 1.5-1 1.5"/></svg>',
+  color: 'var(--input)',
+
+  init(ctx) {
+    ctx.mem.bind = () => import('editor/nodes/value.js').then((m) => m.bind(ctx), (e) => ctx.flashError('inercia', e));
+    ctx.mem.bind();
+  },
+
+  onValue(ctx) {
+    ctx.mem.bind?.();
+  },
+
+  onReceive(v, ctx) {
+    ctx.mem.set?.(v);
+  },
+
+  onPulse(ctx) {
+    if (ctx.mem.current !== undefined) ctx.output(ctx.mem.current);
+  },
+
+  teardown(ctx) {
+    ctx.mem.off?.();
+  },
+});
+</script>

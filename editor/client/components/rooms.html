@@ -1,0 +1,34 @@
+<!-- inercia rooms: a floor plan editor over a project level file -->
+<template data-scv-comp="inercia-rooms">
+<style>
+  :host { display: block; font: var(--fs-a, 12px)/1.45 var(--font-mono, monospace); color: var(--text-base, #AAABAC); }
+  .box { background: var(--background-sunk); border: 1px solid var(--border); border-radius: var(--corner-high, 8px); overflow: hidden; width: 560px; }
+  .bar { display: flex; gap: 6px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .bar .grow { flex: 1; }
+  input[type=text] { width: 140px; background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 3px 6px; font: inherit; }
+  button { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 3px 8px; font: inherit; cursor: pointer; }
+  button[aria-pressed=true] { border-color: var(--input); color: var(--input); }
+  canvas { display: block; width: 560px; height: 400px; background: #100F0F; cursor: crosshair; touch-action: none; outline: none; }
+  .foot { padding: 6px 8px; border-top: 1px solid var(--border); color: var(--text-dim); min-height: 1.45em; }
+  .foot.bad { color: var(--danger); }
+  .props { display: flex; gap: 8px; align-items: center; }
+  .props[hidden] { display: flex; visibility: hidden; } /* keeps its room, so the plan never moves under the pointer */
+</style>
+<div class="box">
+  <div class="bar">
+    <b>rooms</b><input type="text" data-scv-slot="file" value="levels/main.json" title="level file in the project">
+    <span class="grow"></span>
+    <button data-x-tool="select" aria-pressed="true">select</button><button data-x-tool="draw" aria-pressed="false">draw</button>
+  </div>
+  <div class="bar props" data-x-props hidden>
+    zone <input type="text" data-x-zone placeholder="none">
+    <label><input type="checkbox" data-x-ceiling> ceiling</label>
+    <span class="grow"></span><button data-x-delete>delete room</button>
+  </div>
+  <canvas data-x-plan width="560" height="400" tabindex="0"></canvas>
+  <div class="foot" data-x-foot>loading</div>
+</div>
+<script>
+import('editor/components/rooms.js').then((m) => m.mount({ root, host, emit, signal }), (e) => console.warn('[inercia] rooms', e));
+</script>
+</template>

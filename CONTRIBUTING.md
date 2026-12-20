@@ -68,6 +68,7 @@ The only hand-written docs are in `index.html`: the overview and setup pages, an
 
 ## Layout and names
 
+- **`editor/`** is the editor, a tool on top of the engine with its own rules (`editor/AGENTS.md`); the engine never imports it, and what follows is about the engine.
 - Three folders plus `tests/`, never deeper than a folder inside them: **`control/`** is the architecture, **`systems/`** every factory that ticks (a manifest with a `system` registration), **`services/`** everything else, one folder per domain. `assets/` belongs to the landing page, not the engine.
 - Dependencies only point down: control imports control, services import control and services, systems import anything below them.
 - File names are **five to seven characters**, domain folders **four to six**, lowercase, no separators.

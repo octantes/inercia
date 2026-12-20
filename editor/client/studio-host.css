@@ -1,0 +1,2 @@
+/* the editor's studio-host: project names shorten instead of pushing the count out */
+.rail .rail-host .project .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,0 +1,16 @@
+<!-- inercia window-out: a named output of the board it sits on - inside a window, what reaches this node leaves the window's port with this name -->
+<script type="scv/node" data-scv-node>
+defineNode({
+  name: 'window-out',
+  label: 'an output of this board: what reaches this node leaves the window holding it, from the port with this name',
+  placeholder: 'port name',
+  inputType: 'text',
+  openWidth: 180,
+  icon: '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 3.5v7M5.5 7h5M8.5 5l2 2-2 2"/></svg>',
+  color: 'var(--output)',
+
+  onReceive(v, ctx) {
+    ctx.showFloat(typeof v === 'object' ? (v && v.scv === 'pulse' ? 'pulse' : JSON.stringify(v).slice(0, 24)) : String(v).slice(0, 24));
+  },
+});
+</script>

@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<!-- a stand-in game for the studio tests: reads the level the way a real game does and reports it in its title -->
+<html><head><meta charset="utf-8"><title>loading</title></head>
+<body><script type="module">
+const res = await fetch("./project/levels/main.json", { cache: "no-store" });
+const level = res.ok ? await res.json() : { rooms: [] };
+document.title = "rooms:" + level.rooms.length;
+console.warn("fixture loaded " + level.rooms.length + " rooms from " + new URLSearchParams(location.search).get("camera"));
+</script></body></html>

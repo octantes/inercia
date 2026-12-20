@@ -18,6 +18,12 @@ function engineFiles() {
   return [...DIRS.flatMap((dir) => readdirSync(root + dir, { recursive: true }).filter((f) => f.endsWith(".js")).map((f) => dir + "/" + f).sort()), ...ROOT_FILES];
 }
 
+// every file git tracks outside the editor, which holds itself to its own tests (editor/tests/template.test.mjs)
+function trackedFiles() {
+  const { execSync } = require_();
+  return execSync("git ls-files", { cwd: root }).toString().split("\n").filter((f) => f && !f.startsWith("editor/"));
+}
+
 // read a file as lines
 function linesOf(file) {
   return readFileSync(root + file, "utf8").split("\n");
@@ -114,12 +120,16 @@ test("comments are lowercase-led and carry no trailing period", () => {
 });
 
 test("the layout is control, systems, services and tests, plus the landing's assets, never deeper than a folder inside them", () => {
-  const { execSync } = require_();
-  const tracked = execSync("git ls-files", { cwd: root }).toString().split("\n").filter((f) => f && !f.startsWith(".github/")); // github fixes its own path
+  const tracked = trackedFiles().filter((f) => !f.startsWith(".github/"));                      // github fixes its own path
   const folders = new Set(tracked.filter((f) => f.includes("/")).map((f) => f.split("/")[0]));
   assert.deepEqual([...folders].sort(), ["assets", "control", "services", "systems", "tests"]);
   const deep = tracked.filter((f) => f.split("/").length > 3);
   assert.deepEqual(deep, [], "root/folder/file at most");
+});
+
+test("the editor is opt in: no engine file imports it or names its folder", () => {
+  const reaching = engineFiles().filter((f) => /["'`/]editor\//.test(readFileSync(root + f, "utf8")));
+  assert.deepEqual(reaching, [], "the editor imports the engine, never the other way round");
 });
 
 test("file names are 5 to 7 characters and inner folder names 4 to 6", () => {
@@ -169,8 +179,7 @@ test("the house style holds: every file ends on its last line, never two blank l
   + "comments align per run and with their block's opening line, manifests in rows",
   async () => {
   const { houseStyle } = await import("./aligner.mjs");
-  const { execSync } = require_();
-  const tracked = execSync("git ls-files", { cwd: root }).toString().split("\n").filter((f) => f && !/\.(svg|png)$/.test(f));
+  const tracked = trackedFiles().filter((f) => !/\.(svg|png)$/.test(f));
   const endsBlank = [], unaligned = [];
 
   for (const file of tracked) {
@@ -185,8 +194,7 @@ test("the house style holds: every file ends on its last line, never two blank l
 });
 test("no comment passes column 125, unless the code it follows already does", async () => {
   const { scan, EDGE } = await import("./aligner.mjs");
-  const { execSync } = require_();
-  const files = execSync("git ls-files", { cwd: root }).toString().split("\n").filter((f) => /\.m?js$/.test(f));
+  const files = trackedFiles().filter((f) => /\.m?js$/.test(f));
   const long = [];
 
   for (const file of files) {
@@ -202,9 +210,8 @@ test("no comment passes column 125, unless the code it follows already does", as
 });
 
 test("no line of code passes 165 characters, so every file fits the screen; documentation is free", () => {
-  const { execSync } = require_();
   const code = (f) => /\.(m?js|html|json|css)$/.test(f) && f !== "docs.json";                // docs.json is generated
-  const files = execSync("git ls-files", { cwd: root }).toString().split("\n").filter(code);
+  const files = trackedFiles().filter(code);
   const long = [];
 
   for (const file of files) {

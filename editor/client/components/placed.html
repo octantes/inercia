@@ -1,0 +1,27 @@
+<!-- inercia placed: characters placed in a level, on the floor plan -->
+<template data-scv-comp="inercia-placed">
+<style>
+  :host { display: block; font: var(--fs-a, 12px)/1.45 var(--font-mono, monospace); color: var(--text-base, #AAABAC); }
+  .box { background: var(--background-sunk); border: 1px solid var(--border); border-radius: var(--corner-high, 8px); overflow: hidden; width: 640px; }
+  .bar { display: flex; gap: 6px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  .body { display: flex; }
+  canvas { display: block; width: 460px; height: 360px; background: #100F0F; cursor: crosshair; touch-action: none; outline: none; }
+  .inspector { width: 180px; padding: 8px; display: flex; flex-direction: column; gap: 6px; border-left: 1px solid var(--border); }
+  .inspector label { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .inspector input, .inspector select, .bar input { width: 92px; box-sizing: border-box; background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 2px 5px; font: inherit; }
+  .bar input { width: 200px; }
+  .inspector input[type=checkbox] { width: auto; }
+  .inspector input[type=color] { padding: 0; height: 22px; }
+  button { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 3px 8px; font: inherit; cursor: pointer; }
+  .dim { color: var(--text-dim); }
+  .foot { padding: 6px 8px; border-top: 1px solid var(--border); color: var(--text-dim); }
+</style>
+<div class="box">
+  <div class="bar"><b>characters</b><input type="text" data-scv-slot="file" value="levels/main.characters.json" title="file in the project"></div>
+  <div class="body"><canvas data-x-plan width="460" height="360" tabindex="0"></canvas><div class="inspector" data-x-inspector></div></div>
+  <div class="foot" data-x-foot>loading</div>
+</div>
+<script>
+import('editor/components/place.js').then((m) => m.mount({ root, host, emit, signal }, 'characters'), (e) => console.warn('[inercia] placed', e));
+</script>
+</template>

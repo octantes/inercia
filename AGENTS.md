@@ -1,6 +1,6 @@
 # inercia - for agents
 
-A native web game engine: vanilla ES modules, no dependencies, no build step. This file holds what no single file can say: how to work here, the layout, how the loop and the systems fit together, and why.
+A native web game engine and its editor: vanilla ES modules, no dependencies, no build step. This file holds what no single file can say: how to work here, the layout, how the loop and the systems fit together, and why.
 
 Everything else is written once, in its own place:
 - **A file's contract, behaviour and invariants** - its header. Read it before changing the file; change it with the file.
@@ -16,6 +16,14 @@ Everything else is written once, in its own place:
 - Commits: subject line only, lazy lowercase style ("initial git repository setup"), no conventional prefixes, no body, no trailers. Branch `main`.
 - The engine never names a game. No game's content, names or rules go into `control/`, `systems/`, `services/` or this file.
 
+## The editor
+- `editor/` is inercia's editor: an infinite canvas to author a game's project files with, while the game runs in it. `editor/AGENTS.md` is its contract; read it before working there.
+- **It is opt in.** The editor imports the engine; no engine file imports or names the editor (a test holds it). A game that does not use it loads none of it, and a deploy leaves the folder out.
+- **It is a tool, not engine code.** The engine's layout, names, line widths and house style do not apply inside `editor/`; it keeps the file template, checked by `editor/tests/template.test.mjs`.
+- What the editor needs from the engine is added to the engine as something any tool could use: a manifest field, a method, a trace. Never a special case for the editor.
+- `npm run editor -- <game folder>` registers a game and opens its studio; `npm run editor` starts every registered one. Installed, the same command is `npx inercia`.
+- `npm test` and `npm run test:browser` run both, the engine's and the editor's.
+
 ## Principles
 - **Built for the web, not ported to it** - harness what only the web has (rAF, visibility and bfcache, WebGPU compute and storage, workers, SharedArrayBuffer, Web Audio, IndexedDB, WebCodecs) instead of hiding it.
 - **Forward, not compatible** - when a better web-native way appears, the engine moves to it and changes or drops the old api outright: no deprecation layer, no shim keeping old calls working, no fallback kept for older browsers. A game that needs things to keep working pins the engine to a version and stays on it.
@@ -25,7 +33,7 @@ Everything else is written once, in its own place:
 - **Disposal is final** - a disposed api never restarts a loop, uploads, plays, registers or posts again, and work still in flight (loads, registrations, storage reads, pointer-lock requests) cleans up after itself when it lands. The one deliberate exception: the clock's `step()` still advances time after dispose, for deterministic use.
 
 ## Layout
-- Four folders, never deeper than a folder inside them; `tests/unit/tmplate.test.mjs` holds the layout. A fifth, `assets/`, belongs to the landing page, not the engine: its fonts, images and link preview.
+- The engine is four folders, never deeper than a folder inside them; `tests/unit/tmplate.test.mjs` holds the layout. A fifth, `assets/`, belongs to the landing page, not the engine: its fonts, images and link preview.
   - `control/` - the architecture, named like a processor's control unit: `clock` (time), `kernel` (dispatch), `orchstr` (composition), `monitor` (inspection), `factory` (the factory shape, reports and the relay), `random` (the seeded stream).
   - `systems/` - every factory that ticks, that is whose manifest declares a kernel registration (`system`): `input`, `camera`, `scene`, `lights`, `actions`, `target`, `physics`, `charctl`, `camrig`, `trigger`, `animate`, `dayclck`, `prtcls`, `standee`, `behavr`, `profilr`. Nothing that ticks lives anywhere else.
   - `services/` - everything a game calls, one folder per domain:
@@ -96,7 +104,7 @@ Everything else is written once, in its own place:
   - A folder path (`/`, `/game/`) serves that folder's `index.html`.
   - `routes(req, res, url)` runs before the files and claims a request by returning (a promise of) true, so a tool can add an api on the same origin; a throw answers 500.
   - Pages are cross-origin isolated by default (COOP/COEP); `isolated: false` drops it for pages that embed outside content.
-- Packaging: the package `inercia` exports `.` (`index.js`), `./serve` (`serve.mjs`), and `./testing/driver.mjs` with the `pngread.mjs` it needs (the headless chromium driver, for other packages' browser tests). It ships `control`, `systems`, `services`, `index.js`, `serve.mjs` and those two driver files; never the landing page, its `assets/` or the tests.
+- Packaging: the package `inercia` exports `.` (`index.js`), `./serve` (`serve.mjs`), and `./testing/driver.mjs` with the `pngread.mjs` it needs (the headless chromium driver, for other packages' browser tests). It ships `control`, `systems`, `services`, `index.js`, `serve.mjs`, those two driver files and the editor (`editor/` without its tests and build tools, behind `./editor` and the `inercia` command); never the landing page, its `assets/` or the tests.
 - A game imports `"inercia"` through an import map pointing at `/inercia/index.js`: its dev server mounts the engine there, and a deploy puts a tagged copy at the same url. Service workers get no import map, so a game's `sw.js` imports `/inercia/services/webapi/swcache.js` by url.
 - The browser tier drives headless chromium over the devtools protocol (`tests/chrome/driver.mjs`, zero dependencies; `CHROME_PATH` overrides discovery; suites skip when no browser exists). SwiftShader backs both WebGL2 and WebGPU.
   - `tests/chrome/stage.html?case=<name>` runs `tests/cases/<name>.js` and publishes `window.__result`. Cases check pixels through `renderer.readPixels()`, because headless screenshots leave out WebGPU canvases.
