@@ -1,31 +1,25 @@
+// window is the logic of the window component: a board of its own floating on this one, a subnetwork you see into
+// owns the window's child board, its size, title and fold, moving it by its bar, diving into it, and its ports
+
 // CONTRACT: mount({ root, host, emit, pulse, isPulse, signal }) -> void
-// window is the inercia-window component's logic: a board of its own, floating on this one as a window,
-//   like a subnetwork you can see into
-// owns the window's child board (making it once), its size, title and fold, moving it by its bar,
-//   diving into it, and its ports
 
 // INVARIANTS
-// the window's state is the component element's data-x-* attributes,
-//   so it lives in this board's document and scavenger never touches it:
-// data-x-board (the child board's id, made once and kept), data-x-title, data-x-size ("w h" in canvas px), data-x-folded
-// the child board is a separate project file (boards/<parent>--child-<n>.html) running in its own frame,
-//   with its own runtime, focus, undo and autosave; this board only holds the window
-// moving goes through pb.move (one undo step per drag)
+// the window's state is its element's data-x-* attributes, saved with this board and never touched by scavenger
+// data-x-board is the child's id, made once and kept; data-x-size is "w h" in canvas px; also -title and -folded
+// the child is its own project file, boards/<parent>--child-<n>.html, with its own runtime, undo and autosave
+// moving goes through pb.move, one undo step per drag
 // moving and resizing work in canvas units, so they track the pointer at any zoom
 // the bar and grip keep their pointer events from the patchbay
-// a loading child never takes the keyboard: focus moves into the window only when you click into it
-// ports: a window-in or window-out node in the child (its value names it) is a port on the window
-// the port is a light-dom child of this element (<span slot="in|out" data-x-port="in:name">), so it is board dom:
-//   saved as written, wired like any element, never lost to a shadow rebuild
-// values cross through scavenger's frozen frame protocol only:
-//   a value reaching an in port is routed into the channels its window-in node emits on
-//   the window listens on the channels each window-out node receives, and emits what arrives from the out port
-// renaming a port node renames its port in place, wiring kept - unless another node still holds the old name
-//   (the old port stays live) or the new name is already a port (the node joins it)
-// a port whose node is gone is dropped if unwired, and kept marked data-x-missing if wired,
-//   so outer wiring is never lost to an edit inside
-// the child keeps running when folded
-// removing the window leaves the child file in the project (undo brings the window back to it)
+// a loading child never takes the keyboard: focus moves in only when you click into it
+// a window-in or window-out node in the child, named by its value, is a port on the window
+// a port is a light-dom <span slot="in|out" data-x-port="in:name">, so it saves and wires like any element
+// values cross only through scavenger's frozen frame protocol: route inward, listen outward
+// renaming a port node renames its port in place, wiring kept
+// a rename leaves the old port when another node still holds its name, and joins a port that has the new one
+// a port whose node is gone is dropped if unwired, and kept marked data-x-missing if wired
+// a folded window's child keeps running
+// a child page that cannot be reached is expected while it loads: its clicks are watched from the next load
+// removing the window leaves the child's file in the project, so undo brings it back
 
 import { session } from "editor/session.js";
 
@@ -103,8 +97,7 @@ export function mount({ root, host, emit, pulse, isPulse, signal }) {
   // the channels of a wiring attribute (tokens are channel@port)
   const chans = (attr) => [...new Set(String(attr ?? "").split(/\s+/).filter(Boolean).map((t) => t.split("@")[0]))];
 
-  // tell the child, through the frame protocol
-  // "/" is this page's own origin, which a srcdoc board (location.origin "null") can't name
+  // tell the child, through the frame protocol; "/" is this origin, which a srcdoc board can't name
   const tell = (m) => { try { frame.contentWindow?.postMessage(m, "/"); } catch (e) { console.warn("[inercia] window port", e); } };
 
   // a port key from a node and a name

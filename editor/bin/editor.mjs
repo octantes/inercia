@@ -1,9 +1,16 @@
 #!/usr/bin/env node
 
-// the one editor setup: `inercia` starts a studio for every registered game
-// `inercia <game> [--project <folder>] [--port <n>]` registers a game first
-// `inercia --forget <name>` unregisters one (its files stay); `inercia --list` shows the registry
-// the project folder defaults to <game>/project; each project keeps its port, and the studio's rail switches between them
+// editor is the inercia command: it registers games and starts a studio for every registered one
+// owns reading the command line and what it prints
+
+// CONTRACT: inercia -> starts every registered studio;
+//   inercia <game> [--project <folder>] [--port <n>] -> registers it first;
+//   inercia --list -> prints the registry; inercia --forget <name> -> unregisters one
+
+// INVARIANTS
+// the project folder defaults to <game>/project
+// each project keeps its port, and the studio's rail switches between them
+// forgetting a project never touches its files
 
 import { registryPath, readRegistry, addProject, removeProject, startAll } from "../server/projects.mjs";
 

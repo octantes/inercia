@@ -1,19 +1,19 @@
-// CONTRACT: openProject(dir) -> { dir, list, read, write, remove, readBoard, writeBoard, journal, watch, close }
-// project is the game's authored data on disk: plain files under one folder, the only source of truth the studio edits
+// project is the game's authored data on disk: plain files under one folder, the only truth the studio edits
 // owns path safety, versions, atomic writes, the change journal and conflict copies
+
+// CONTRACT: openProject(dir) -> { dir, list, read, write, remove, readBoard, writeBoard, journal, watch, close }
 
 // INVARIANTS
 // paths are project-relative with forward slashes
-// absolute paths, empty or dot segments ("..", ".git", ".inercia") are refused
-// a version is the first 16 hex digits of a file's sha-256, so equal bytes are the same version wherever they came from
-// write(path, bytes, { base }) succeeds only when base names the current version:
-//   null means "must not exist", "*" overwrites anything
-// a refused write is never lost: its bytes land in .inercia/conflicts/ and the error carries
-//   that path and the current version
-// writes are atomic: bytes go to a temp file in .inercia/tmp, are synced, then renamed over the target
-// every accepted write and removal appends one line to .inercia/journal.jsonl: { t, path, version, previous, origin }
-// the board (board.html) is a file like any other, but readBoard/writeBoard skip the version check:
-//   one page owns the board at a time
+// absolute paths and empty or dot segments ("..", ".git", ".inercia") are refused
+// a version is the first 16 hex digits of a file's sha-256, so equal bytes are the same version
+// write(path, bytes, { base }) succeeds only when base names the current version
+// a null base means "must not exist", "*" overwrites anything
+// refused bytes land in .inercia/conflicts/, and the error carries that path and the current version
+// writes are atomic: a synced temp file in .inercia/tmp, then a rename over the target
+// every accepted write and removal appends to .inercia/journal.jsonl: { t, path, version, previous, origin }
+// readBoard and writeBoard skip the version check: one page owns board.html at a time
+// a path gone before the watcher looks at it is expected, and is announced as a removal
 
 import fs from "node:fs";
 import path from "node:path";
@@ -21,12 +21,12 @@ import crypto from "node:crypto";
 
 export const BOARD = "board.html";
 
-// the version of some bytes
+// the version of some bytes -> string
 export function versionOf(bytes) {
   return crypto.createHash("sha256").update(bytes).digest("hex").slice(0, 16);
 }
 
-// a validated project-relative path, or a thrown TypeError
+// a validated project-relative path, or a thrown TypeError -> path
 export function cleanPath(p) {
   if (typeof p !== "string" || p.length === 0 || p.length > 512) throw new TypeError("a project path is a non-empty string");
   if (p.startsWith("/") || p.includes("\\") || /^[a-zA-Z]:/.test(p)) throw new TypeError("a project path is relative: " + p);
@@ -46,7 +46,7 @@ export class ConflictError extends Error {
   }
 }
 
-// open a project folder, creating it if needed
+// open a project folder, creating it if needed -> project
 export function openProject(dir) {
   const root = path.resolve(dir);
   const meta = path.join(root, ".inercia");

@@ -1,25 +1,21 @@
+// instance is the logic of the instance component: one instance file's live options, tuned while playing the game
+// owns the value list and writing the instance file; the game runs in the play tool, never here
+
 // CONTRACT: mount({ root, host, emit, signal }) -> void
-// instance is the inercia-instance component's logic:
-//   one instance file's live options (a character's feel, a rig's framing), tuned while playing the game
-// owns the value list and writing the instance file; the game runs in the play tool beside it, never here
 
 // INVARIANTS
-// data-x-owner, when a board sets it, is shown after the title: whose the instance is ("own rig", "shared rig · a, b")
-// the file is the truth: project/<kind>/<name>.json, from the element's data-x-kind (default characters) and data-x-name
-//   (default player); the component only projects it
-// the rows are the live options of the factory the kind configures (kinds.js, the manifest's live: true):
-//   a number is one row, a vec3 three (x, y, z), so a new live option shows without touching this file
-// dragging a value writes the kind's part of the file at once and tells the page the resolved file
-//   (session "live" { path, data }); every play tool on the page posts it to its game, which applies it without a reload
-// a change to the file, or to any file of the kind (a base in its chain), updates the list and the game the same way
-// values come resolved through the file's extends chain:
-//   inherited ones are shown with their base, dragging one writes it into this file as its own
-// a value neither the file nor its bases set shows the engine's own default, dimmed
-// a live option whose default is null (a rig's eyeHeight) reads "auto"
-// the manifest's authoring metadata shapes the rows:
-//   grouped under their group, a drag moves by the option's step every few pixels and stays within min
-//   and max, values show their unit
-// the network button opens instance/<kind>/<name>/network, the read-only factory network generated from the same file
+// the file is the truth: project/<kind>/<name>.json, from data-x-kind (else characters) and data-x-name (else player)
+// data-x-owner, when a board sets it, is shown after the title: whose the instance is
+// the rows are the live options of the factory its kind configures, read from the manifest
+// a number is one row and a vec3 three, so a new live option shows without touching this file
+// dragging a value writes the kind's part of the file at once
+// the page hears the resolved file (session "live" { path, data }), so a running game takes it without a reload
+// a change to any file of the kind, so a base too, updates the list and the game the same way
+// an inherited value is shown with its base; dragging it writes it into this file as its own
+// a value nobody in the chain sets shows the engine's default, dimmed; a null default reads "auto"
+// rows are grouped by the manifest's group, and show its unit
+// a drag moves by the option's step every few pixels, within its min and max
+// the network button opens instance/<kind>/<name>/network, read-only, generated from the same file
 
 import { session } from "editor/session.js";
 import * as engine from "inercia";

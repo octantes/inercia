@@ -77,8 +77,7 @@ test("lights, props, cameras, world and errors author the project by hand", { ti
     })()`);
     await page.waitFor(`${shadow("scv-inercia-cameras", "[data-x-foot]")}?.textContent.startsWith('1 cameras')`);
 
-    // plan to screen for a tool: its view frames the 4 m room,
-    //   so 460 / 8 = 57.5 and 360 / 8 = 45 px per metre, the smaller wins
+    // plan to screen for a tool: its view frames the 4 m room, so the smaller of 460 / 8 and 360 / 8 px per metre
     const mapper = async (tag) => {
       const r = await page.evaluate(`(() => { const b = ${shadow(tag, "canvas")}.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; })()`);
       return (x, z) => [r[0] + (230 + x * 45) * r[2] / 460, r[1] + (180 + z * 45) * r[3] / 360];

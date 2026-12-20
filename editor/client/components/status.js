@@ -1,12 +1,15 @@
-// CONTRACT: mount({ root, host, emit, signal }) -> void
-// status is the inercia-status component's logic: the project's health and its git history on the board
+// status is the logic of the status component: the project's health and its git history on the board
 // owns the status line, the uncommitted list and the commit form
+
+// CONTRACT: mount({ root, host, emit, signal }) -> void
 
 // INVARIANTS
 // the line reads, in order of weight: offline, conflicts, unsaved edits or board, saving, saved
-// the commit button is live only with a message and something to commit; committing flushes every queued write first
+// the commit button is live only with a message and something to commit
+// committing flushes every queued write first
 // a commit emits { hash, message } out of the component, so a board can wire it onward
 // history refreshes on every saved or outside change, at most once per second
+// a history the server cannot give is expected: the last one stays
 
 import { session } from "editor/session.js";
 import { board } from "editor/board.js";

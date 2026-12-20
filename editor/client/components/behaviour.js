@@ -1,24 +1,24 @@
+// behaviour is the logic of the behaviour component: the bar over a behaviour board, keeping board and file one
+// owns reading the board back into behaviours/<name>.json, new nodes' ids, outside edits, the menu, and who runs it
+
 // CONTRACT: mount({ root, host, emit, signal }) -> void
-// behaviour is the inercia-behaviour component's logic: the bar over a behaviour board, keeping the board and its file one
-// owns reading the board's nodes and wires back into behaviours/<name>.json, the ids new nodes get, a file changed
-// elsewhere redrawn on the board, the board's menu kept to behaviour nodes, and whether the game runs it
 
 // INVARIANTS
-// the file is the truth: the page is generated from it, and the board is redrawn whenever someone else changes it
-// every change on the board (a node placed, moved, retyped, wired or removed) writes the file once it settles, 250 ms;
-// changes made before the engine has loaded are held and written once it has; if none were made and the file changed
-// between the page being generated and the component reading it, the board is redrawn from the file
-// a node whose text does not read is listed as a problem and nothing is written until it reads, so a typo never loses
-// a node; a node that is not a behaviour node is listed and never saved
-// a new node gets its id written onto it (data-x-node) the moment it is read, so the next read keeps it
-// the board's right-click menu offers only behaviour nodes, the mode switch and the saves the studio needs
-// the bar names what runs it: every character and level whose behaviours list holds it; a behaviour nothing runs is a draft
-// clicking the title renames it (client/rename.js): the file moves, every file naming it follows, and the board reopens
+// the file is the truth: the page is generated from it and redrawn whenever someone else changes it
+// a change on the board writes the file once it settles, 250 ms
+// changes made before the engine has loaded are held, and written once it has
+// with none held, a file changed since the page was generated redraws the board
+// a node whose text does not read is a problem, and nothing is written until it reads, so a typo never loses it
+// a node that is not a behaviour node is listed and never saved
+// a new node gets its id (data-x-node) the moment it is read, so the next read keeps it
+// the right-click menu offers only behaviour nodes, the mode switch and the saves the studio needs
+// the bar names every character and level that runs it; one nothing runs is a draft
+// renaming from the title moves the file, every file naming it follows, and the board reopens
 // the component emits the number of problems whenever it changes
-// the project's other behaviours are its library: what use nodes run and what the check knows; loaded with the engine,
-// and each one taken again when its file changes
-// while a game on this page runs, it is asked for its traces on every boot; a node that fired glows for 300 ms, and a
-// use node glows when anything inside it fired; a copy attached to a character ("<name>@<character>") glows it the same
+// the project's other behaviours are the library use nodes run, each taken again when its file changes
+// a running game on this page is asked for its traces on every boot; one already gone is an expected failure
+// a node that fired glows for 300 ms, and a use node when anything inside it fired
+// a copy attached to a character ("<name>@<character>") glows the same nodes
 // double-clicking a use node opens the board of the behaviour it runs
 
 import { session } from "editor/session.js";
@@ -66,8 +66,7 @@ export function mount({ root, host, emit, signal }) {
   const path = "behaviours/" + name + ".json";
   const file = session.file(path);
 
-  // the patchbay holding this bar, looked up each time:
-  //   loading a board may move the bar into a new patchbay without a remount
+  // the patchbay holding this bar, looked up each time: loading a board may move the bar without a remount
   const board = () => host.closest("scv-patchbay");
   const doc = host.ownerDocument;
 

@@ -1,13 +1,15 @@
-// CONTRACT: mount({ root, host, emit, signal }) -> void
-// asset is the inercia-asset component's logic: one asset of the project (data-x-path, assets/<section>/<name>)
+// asset is the logic of the asset component: one asset of the project, named by data-x-path
 // owns showing it, keeping its provenance file, listing what uses it, and deleting it
 
+// CONTRACT: mount({ root, host, emit, signal }) -> void
+
 // INVARIANTS
-// an image shows at the largest whole zoom that fits, pixels kept square and sharp; sound plays; anything else is named
-// the provenance file is the truth for where it came from: every field change is one write of it; workflow, seed,
-// models and settings show only for a generated asset; settings is json, kept as text when it does not read
-// used by lists every project file naming the asset's path (client/assets.js); delete says how many first, then
-// removes the asset and its provenance and goes back to its section, leaving the files that named it as they are
+// an image shows at the largest whole zoom that fits, its pixels square and sharp; sound plays; the rest is named
+// the provenance file is the truth for where it came from: every field change is one write of it
+// workflow, seed, models and settings show only for a generated asset
+// settings is json; text that does not read is expected while typing, and kept as text
+// used by lists every project file naming the asset's path
+// delete says how many use it first, removes the asset and its provenance, and leaves the users as they are
 
 import { session } from "editor/session.js";
 import { provenanceOf } from "editor/assets.js";

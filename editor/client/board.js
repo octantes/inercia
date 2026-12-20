@@ -1,23 +1,21 @@
-// CONTRACT: board -> { id, state(), onState(fn), watch(pb), saveNow() }
-// CONTRACT: unitsOf(patchbayElement) -> Map<identity, unit element>
-// board is what keeps the patchbay itself durable: the canvas is saved to its project file, boards/<id>.html, as it changes
+// board is what keeps the patchbay itself durable: the canvas is saved to boards/<id>.html as it changes
 // owns board autosave, the local copy of an unsaved board and its replay
+
+// CONTRACT: board -> { id, state(), onState(fn), watch(pb), saveNow() }; unitsOf(patchbay) -> Map<identity, unit element>
 
 // INVARIANTS
 // any change under the patchbay (items, wires, slots, positions) marks the board dirty
-// a save follows 800 ms after the last change
-// a hidden page saves at once; the save that is in flight finishes even if the page is closing, as far as the browser allows
-// a board the server could not take is kept in localStorage (per project) and retried
-// a page booting with one pushes it and reloads, so it is never shadowed by an older server copy
-// the patchbay's own extent attribute, rewritten by every save, is not a change
+// a save follows 800 ms after the last change; a hidden page saves at once
+// a board the server could not take is kept in localStorage, per project, and retried
+// a page booting with one pushes it and reloads, so an older server copy never shadows it
+// the patchbay's extent attribute, rewritten by every save, is not a change
 // an instance page (id instance/<kind>/<id>) is never saved; its truth is the instance file
 // saves never overlap: a change during a save schedules the next one
-// two pages on one board stay in step: a board saved by another page is applied here unit by unit
-//   when this page has nothing unsaved
-// (a page with unsaved changes saves them and the other page follows)
-// units the other save did not change are left running untouched
-// a unit's identity is its item's data-scv-id, or for nodes (which carry no id) its order among nodes
+// a page with nothing unsaved takes another page's save unit by unit, and leaves unchanged units running
+// a page with unsaved changes saves them instead, and the other page follows
+// a unit's identity is its item's data-scv-id; a node has none, so its order among nodes
 // types travel with redefine imports
+// a board too large to keep locally is reported in state().error
 
 import { session } from "./session.js";
 
@@ -27,8 +25,7 @@ const DEBOUNCE = 800;
 const ID = document.querySelector('meta[name="editor-board"]')?.content || "main";
 const PATH = "boards/" + ID + ".html";
 
-// an instance page (instance/<kind>/<id>) is generated from its file every time:
-//   it is never saved, and the studio always hears it is clean
+// an instance page is generated from its file every time: never saved, and always clean to the studio
 const INSTANCE = ID.startsWith("instance/");
 
 // inside the studio the board is the frame's srcdoc; a board in a window (or alone in a tab) has its own url
@@ -51,8 +48,7 @@ let observer = null;
 function announce() {
   const s = { ...state };
 
-  // a studio around the board hears it is clean (scavenger's studio-host "clean"),
-  //   after the studio bridge's own "dirty" for the same mutations
+  // a studio around the board hears it is clean, after its bridge's own "dirty" for the same mutations
   if (STUDIO && !s.dirty && !s.saving && (s.savedAt || s.followedAt)) setTimeout(() => parent.postMessage({ scvShelf: 1, type: "clean" }, "*"), 0);
   for (const fn of fns) { try { fn(s); } catch (e) { console.warn("[inercia] board listener", e); } }
 }
@@ -120,7 +116,7 @@ function touch() {
   timer = setTimeout(saveNow, DEBOUNCE);
 }
 
-// the units of a patchbay element keyed by identity, in order
+// the units of a patchbay element keyed by identity, in order -> Map<identity, element>
 export function unitsOf(root) {
   const out = new Map();
 

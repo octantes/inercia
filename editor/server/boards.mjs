@@ -1,20 +1,20 @@
+// boards is the project's set of boards: every patchbay the studio shelves
+// owns board ids, the board index, board files, thumbnails, the project library and the move of a legacy board.html
+
 // CONTRACT: openBoards(project) -> { list(), get(id), put(id, meta, html?), saveHtml(id, html, origin?), purge(ids),
 //   library(), putLibrary(entry), deleteLibrary(ids), pathOf(id), first() }
-// boards is the project's set of boards: every patchbay the studio shelves (one per level, one for the whole game, any mix)
-// owns board ids, the board index, board files, thumbnails,
-//   the project library and moving a single legacy board.html into the set
 
 // INVARIANTS
 // a board is a patchbay file at boards/<id>.html
-// boards.json holds what the shelf shows: { version, boards: [{ id, title, kind, order, created,
-//   updated, deletedAt, parent }] }
-// a child board (the board inside a window on another board) names its parent and has the id <parent>--child-<n>
-// ids made from titles never hold "--", so the marker is unambiguous. purging a board purges its children, at any depth
+// boards.json is { version, boards }, each { id, title, kind, order, created, updated, deletedAt, parent }
+// a child board, the one inside a window, names its parent and has the id <parent>--child-<n>
+// an id made from a title never holds "--", so that marker is unambiguous
 // ids are lowercase slugs (a-z, 0-9, dashes), stable once made; titles change freely
-// thumbnails are working memory, not project data: .inercia/thumbs/<id>.txt, never committed
-// a trashed board keeps its file until purged; purging removes the file, its thumbnail and its index entry
-// the library (authored components and nodes the shelf keeps) is project data: library.json { version, entries: [...] }
-// a project with a board.html and no index gets it moved to boards/main.html, titled "main"; nothing is lost
+// thumbnails are working memory, never committed: .inercia/thumbs/<id>.txt
+// a trashed board keeps its file until purged
+// purging removes the file, its thumbnail, its index entry and its children, at any depth
+// the library is project data: library.json { version, entries: [...] }
+// a project with a board.html and no index gets it moved to boards/main.html, titled "main"
 
 import fs from "node:fs";
 import path from "node:path";
@@ -22,13 +22,13 @@ import path from "node:path";
 const INDEX = "boards.json";
 const LIBRARY = "library.json";
 
-// a valid board id, or a thrown TypeError
+// a valid board id, or a thrown TypeError -> id
 export function boardId(id) {
   if (typeof id !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) throw new TypeError("a board id is a lowercase slug: " + id);
   return id;
 }
 
-// the board set of an open project store
+// the board set of an open project store -> boards
 export function openBoards(project) {
   const thumbs = path.join(project.dir, ".inercia", "thumbs");
   fs.mkdirSync(thumbs, { recursive: true });

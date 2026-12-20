@@ -1,11 +1,12 @@
+// attached is the logic of the attached component: the behaviours one character or level runs
+// owns the behaviours list of its file, characters/<name>.json or levels/<name>.json, named by data-x-file
+
 // CONTRACT: mount({ root, host, emit, signal }) -> void
-// attached is the inercia-attached component's logic: the behaviours one character or level lists, the ones it runs
-// owns that list in its file (data-x-file, characters/<name>.json or levels/<name>.json, key behaviours)
 
 // INVARIANTS
-// the file is the truth: the list is its behaviours key, and every change here is one write of that file, flushed at once
-// clicking a name opens that behaviour's board; × takes it off the list and never deletes the behaviour file
-// new makes behaviours/<free name>.json, empty, and puts it on the list; it opens only when its name is clicked
+// the file is the truth: every change here is one write of it, flushed at once
+// clicking a name opens that behaviour's board; × takes it off the list and never deletes its file
+// new makes an empty behaviours/<free name>.json and lists it; it opens only when its name is clicked
 // attach puts an existing one on the list
 // a listed behaviour with no file is shown, marked, so the list never hides what the game will miss
 // the component emits the list whenever it changes

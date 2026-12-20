@@ -1,20 +1,19 @@
-// CONTRACT: session -> { ready, origin, info, file(path), files(), status(), onStatus(fn), flush(), history(),
-//   commit(message), journal(), on(event, fn), broadcast(event, detail) }
-// session is the page's one connection to the project: every component and node edits project files through it
+// session is the page's one connection to the project: every component and node edits files through it
 // owns the file cache, the durable write queue, the event stream and reconnects
+
+// CONTRACT: session -> { ready, origin, info, file(path), files(), status(), onStatus(fn), flush(), history(),
+//   commit(message), journal(), on(event, fn), broadcast(event, detail), clearConflicts() }
 
 // INVARIANTS
 // one session per page: the module is a singleton, so every importer shares it
-// a write applies to the cache and every subscriber at once, then lands in localStorage before any network,
-//   so a closed page or a stopped server never loses it
+// a write reaches the cache and every subscriber at once, then localStorage, then the network, so it is never lost
 // queued writes go out per path, newest bytes only, with the version they were based on
-// a 409 adopts the server's copy, records the conflict
-//   (the server keeps our bytes in .inercia/conflicts) and tells subscribers
+// a 409 adopts the server's copy, records the conflict and tells subscribers; our bytes stay in .inercia/conflicts
 // writes queued by an earlier page of this project are replayed on boot, before anything is read
 // the event stream reconnects on its own
-// a new server instance (a restart) refetches every cached file and flushes the queue
-// changes this page wrote come back on the stream tagged with its origin and are ignored
-// anyone else's reach subscribers with { origin }
+// a restarted server refetches every cached file and flushes the queue
+// a change this page wrote is ignored when the stream brings it back; anyone else's reach subscribers with { origin }
+// a page opened while the server is down waits and asks again
 
 const origin = Math.random().toString(36).slice(2, 10);
 const cache = new Map();                                // path -> { text, version, loaded: Promise }
@@ -272,8 +271,7 @@ async function api(path, options) {
   return answer;
 }
 
-// the server's info, then the queue this project left behind, then the stream
-// ask until the server answers: a page opened while it is down waits instead of failing
+// ask for the server's info until it answers, so a page opened while it is down waits
 async function reach() {
   for (let wait = 500; ; wait = Math.min(wait * 2, 5000)) {
     try { return await api("/api/info"); } catch { setOnline(false); await new Promise((r) => setTimeout(r, wait)); }

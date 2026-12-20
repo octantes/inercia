@@ -1,32 +1,28 @@
-// CONTRACT: mount({ root, host, emit, signal }, kind) -> void
-// CONTRACT: KINDS -> { lights, cameras, props, triggers }: each { file, key, prefix, defaults(at), fields,
-//   aims, draw, footprint? }
-// CONTRACT: facing(yawDegrees) -> [dx, dz] on the plan
-// place is the logic behind every placement tool (lights, cameras, props, triggers):
-//   things with a position in a level, edited on the plan
+// place is the logic of every placement tool: things with a position in a level, edited on the plan
 // owns the kind table, picking, adding, moving, aiming, the generated inspector and the tool's own undo
 
+// CONTRACT: mount({ root, host, emit, signal }, kind) -> void; facing(yawDegrees) -> [dx, dz] on the plan;
+//   KINDS -> { lights, cameras, props, triggers, characters }: each { file, key, prefix, defaults(at), fields, aims,
+//   draw, footprint? }
+
 // INVARIANTS
-// characters places characters in a level (levels/<level>.characters.json: { id, character, position, yaw }); the id is
-// the placed one's own name, what its character's behaviours read as {self}; the character is picked from the project
-// data-x-level on the element (a level board) picks levels/<level>.<kind>.json over the slot's value
-// one file per kind beside the level (levels/main.lights.json ...): { version: 1, <key>: [{ id, ... }] }
-// the file is the truth and is written whole after each finished gesture
-// ids are stable and unique within the file
-// a new thing takes the first free <prefix>-<n>, a rename to a taken id is refused
-// yaw is in degrees, 0 faces -z (the engine camera's forward), positive turns left; on the plan -z is up
-// colours are stored as "#rrggbb" so the files read and diff well by hand
-// the rooms of the matching level file are drawn underneath and never edited here
-// a change to the file from anywhere else replaces what is shown unless a drag is under way
-// the tool's own writes are recognised by their text
-// double-click on empty floor adds, drag moves (snapped to 0.25 m), dragging the aim handle turns
-//   (15 degree steps, shift for free), delete removes
-// selecting emits the thing out of the component; the cameras tool also broadcasts "look" on the session for the play tool
+// the file is the truth, one per kind beside the level: { version: 1, <key>: [{ id, ... }] }
+// data-x-level, set by a level board, picks levels/<level>.<kind>.json over the slot's value
+// every finished gesture writes the file whole
+// a new thing takes the first free <prefix>-<n>; a rename to a taken id is refused
+// a placed character is { id, character, position, yaw }; its behaviours read the id as {self}
+// yaw is in degrees: 0 faces -z, positive turns left; on the plan -z is up
+// colours are "#rrggbb", so files read and diff well by hand
+// the rooms of the same level are drawn underneath and never edited here
+// an outside change replaces what is shown unless a drag is under way
+// the tool knows its own writes by their text
+// double-click adds, drag moves in 0.25 m steps, the aim handle turns in 15 degree steps (shift for free)
+// selecting emits the thing; the cameras tool also broadcasts "look" for the play tool
 
 import { session } from "editor/session.js";
 import { createPlan, snap, hex } from "editor/plan.js";
 
-// the plan direction a yaw faces
+// the plan direction a yaw faces -> [dx, dz]
 export const facing = (yaw) => [-Math.sin((yaw * Math.PI) / 180), -Math.cos((yaw * Math.PI) / 180)];
 
 // one inspector field

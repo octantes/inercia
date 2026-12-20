@@ -1,25 +1,21 @@
-// CONTRACT: topBlocks(html) -> [{ tag, id, start, end }]; stampOf(html) -> "x.y.z" | null;
-//   withRuntime(board, current) -> html
-// runtime is how a saved board runs the scavenger runtime the editor ships, not the one it was saved with:
-//   a board file carries its own runtime, so without this an update never reaches existing boards
+// runtime is how a saved board runs the scavenger runtime the editor ships, not the one it was saved with
 // owns finding a patchbay file's top-level script and style blocks, and swapping the runtime scripts
 
+// CONTRACT: topBlocks(html) -> [{ tag, id, start, end }]; stampOf(html) -> "x.y.z" | null;
+//   withRuntime(board, current) -> html
+
 // INVARIANTS
-// only the scripts scavenger's contract freezes as self-contained blocks are swapped:
-//   #scv-runtime, #scv-canvas, #scv-studio
-//   everything else in the board (its theme #scv-runtime-css, the patchbay, every unit, definition and asset) is
-//   the author's and passes through byte for byte
-// a block counts only at the top level of the document:
-//   text inside a script, style, comment, title or textarea is never read as markup
-//   (the studio script holds markup in strings)
-// a board stamped newer than the shipped runtime is never downgraded; an unstamped or unparseable board is left alone
-// the file on disk is not rewritten here: the page runs the current runtime,
-//   and its next save writes the upgraded file from the live document
+// only the blocks scavenger's contract freezes are swapped: #scv-runtime, #scv-canvas, #scv-studio
+// everything else in the board is the author's and passes through byte for byte
+// a block counts only at the document's top level: markup inside a script, style or comment is never read
+// a board stamped newer than the shipped runtime is never downgraded
+// an unstamped or unparseable board is left alone
+// the file on disk is not rewritten here: the page's next save writes the upgrade
 
 const RAW = new Set(["script", "style", "title", "textarea"]);
 const SWAPPED = ["scv-runtime", "scv-canvas", "scv-studio"];
 
-// every top-level raw-text block (script, style, title, textarea) with its id
+// every top-level raw-text block (script, style, title, textarea) with its id -> [{ tag, id, start, end }]
 export function topBlocks(html) {
   const out = [];
   const low = html.toLowerCase();
@@ -55,7 +51,7 @@ export function topBlocks(html) {
   return out;
 }
 
-// the runtime version a patchbay file was saved with
+// the runtime version a patchbay file was saved with -> "x.y.z" | null
 export function stampOf(html) {
   return (/<html\b[^>]*\bdata-scv-runtime\s*=\s*["']?(\d+\.\d+\.\d+)/i.exec(html) ?? [])[1] ?? null;
 }
@@ -67,7 +63,7 @@ function compare(a, b) {
   return 0;
 }
 
-// a board running the current runtime scripts, everything else untouched
+// a board running the current runtime scripts, everything else untouched -> html
 export function withRuntime(board, current) {
   const was = stampOf(board), now = stampOf(current);
   if (!was || !now || compare(was, now) > 0) return board;

@@ -1,18 +1,18 @@
-// CONTRACT: bind(ctx) -> void; parseRef(text) -> { path, keys } | null; getAt(obj, keys) -> value;
-//   setAt(obj, keys, value) -> obj
-// value is the project-value node's logic: one key of one project json file, read and written through the session
+// value is the logic of the project-value node: one key of one project json file, read and written
 // owns the "file.json#a.b" reference, reading the key on every change and writing it on every received value
 
+// CONTRACT: bind(ctx) -> void; parseRef(text) -> { path, keys } | null; getAt(obj, keys) -> value;
+//   setAt(obj, keys, value) -> obj
+
 // INVARIANTS
-// the file is the truth: the node keeps only what it last read, and a received value is written into the file, never held
+// the file is the truth: a received value is written into it, never held by the node
 // a reference without "#" names the whole file; numeric keys index arrays
-// a change to the key from anywhere (the board, another tool, a text editor) is output by the node
-// its own write is not echoed
-// rebinding (a new reference typed in) drops the old subscription first
+// a change to the key from anywhere else is output by the node; its own write is not echoed
+// a new reference typed in drops the old subscription first
 
 import { session } from "editor/session.js";
 
-// split "file.json#a.b.0" into a path and keys
+// split "file.json#a.b.0" into a path and keys -> { path, keys } | null
 export function parseRef(text) {
   const t = String(text ?? "").trim();
   if (!t) return null;
@@ -21,12 +21,12 @@ export function parseRef(text) {
   return { path, keys: key ? key.split(".").filter(Boolean) : [] };
 }
 
-// the value at a key path, or undefined
+// the value at a key path, or undefined -> value
 export function getAt(obj, keys) {
   return keys.reduce((o, k) => (o == null ? undefined : o[k]), obj);
 }
 
-// a copy of obj with value set at a key path, creating objects on the way
+// a copy of obj with value set at a key path, creating objects on the way -> obj
 export function setAt(obj, keys, value) {
   if (!keys.length) return value;
   const [k, ...rest] = keys;

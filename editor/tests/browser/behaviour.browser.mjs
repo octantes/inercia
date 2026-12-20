@@ -97,8 +97,7 @@ test("a behaviour file is a board: drawn from the file, every edit written back,
     const read = () => JSON.parse(fs.readFileSync(file, "utf8"));
     const node = (id) => `${PB}.querySelector('scv-logic[data-x-node="${id}"]')`;
 
-    // an edit made by code running in the board's own frame, as the board's own edits are: a mutation made from the
-    // test's page is never delivered to the frame's observers
+    // an edit run in the board's own frame, since a mutation from the test's page never reaches its observers
     const edit = (code) => page.evaluate(`document.getElementById('board-frame').contentWindow.eval(${JSON.stringify(
       "(() => { const PB = document.querySelector('scv-patchbay'); const node = (id) => PB.querySelector('scv-logic[data-x-node=\"' + id + '\"]'); "
       + code + "; return 1; })()")})`);

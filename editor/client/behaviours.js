@@ -1,37 +1,34 @@
+// behaviours is what the editor knows about behaviour files, the graphs inercia's behavr system runs
+// owns checking a behaviour file, and the round trip between the file and the patchbay board that edits it
+
 // CONTRACT: checkBehaviour(path, data, engine, places?) -> [{ level, from, text }];
-//   nodeTypes(engine) -> { [type]: description } | null
-// CONTRACT: textOf(type, values) -> string; valuesOf(type, text, desc) -> { values } | { problem }
-// CONTRACT: toBoard(data, types, library?) -> patchbay markup; boardNodes(data) -> [{ [attribute]: value }]
-// CONTRACT: fromBoard(records, types, library?) -> { data, ids, problems }; portsOf(graph) -> { inputs, outputs }
-// CONTRACT: suggestions(files, manifests?) -> { event, light, "store key", graph, trigger, character }: names, sorted
-// behaviours is what the editor knows about behaviour files:
-//   project/behaviours/<id>.json, graphs the game's behavr system runs
-// owns checking a behaviour file against inercia's node types, and against the things in the project its nodes name,
-// and the round trip between a behaviour file and the patchbay board that edits it
+//   nodeTypes(engine) -> { [type]: desc } | null;
+//   textOf(type, values) -> string; valuesOf(type, text, desc) -> { values } | { problem };
+//   toBoard(data, types, library?) -> patchbay markup; boardNodes(data) -> [{ [attribute]: value }];
+//   fromBoard(records, types, library?) -> { data, ids, problems }; portsOf(graph) -> { inputs, outputs };
+//   suggestions(files, manifests?) -> { event, light, "store key", graph, trigger, character }
 
 // INVARIANTS
-// a behaviour file is { version, kind: "behaviour", nodes: [{ id, type, values, at: [x, y] }], wires: [{ from: [node,
-//   port], to: [node, port] }] }
-// the graph is checked by inercia's own behavr check, never a list of the editor's: what the game would refuse, this reports
-// suggestions reads a Map of project path -> json: events every manifest declares and every on or emit node uses, keys
-// every get or set uses, behaviour names, lights and triggers of every level by id, character names
-// at is the node's place on its board
-// it is the editor's, the game ignores it, and it must be two finite numbers when present
-// a light node naming a light no level has is a warning, since a light may come from somewhere else; given places only
-// a mismatched or missing kind is a warning, like instance files; nothing here writes
-// on the board a node is <scv-logic data-type="bh-<type>">, its file id in data-x-node (scavenger never touches data-x-*),
-// its values as the node's one line of text, its place in left and top; node types live inline in the page, one per type
-// a wire is a channel: the from node emits "<channel>@<port>", the to node receives "<channel>@<port>"; one channel per
-// output port, so a fan-out is one channel; on the way back channel names mean nothing, only which ends share one
-// a token with no port is the node's first port, the way the patchbay wires a drag that ends on a node's body
-// textOf and valuesOf are inverses for every value a node type takes: compare reads "<path> <op> <to>", counter
-// "<step> from <start>", gate "open" or "closed", value json or bare text, a one-value type its value, anything else json
-// fromBoard keeps every id it is given and gives a new node the first free "<type>-<n>"; a node of a type the engine
-// has not, or text that does not read, is a problem and the node is left out, never guessed
-// a use node runs another behaviour: on the board it is one type per behaviour, "bh-use--<id>", with that behaviour's
-// input and output names as its ports and no text; library is { id: behaviour file }, every behaviour of the project
-// given places.behaviours (a Map of id -> file), the check knows every other behaviour, so a use of one that does not
-// exist, or a use that comes back to this one at any depth, is an error
+// a file is project/behaviours/<id>.json: { version, kind: "behaviour", nodes, wires }
+// a node is { id, type, values, at: [x, y] }; a wire is { from: [node, port], to: [node, port] }
+// inercia's own behavr check judges the graph: what the game would refuse, this reports
+// at is the node's place on its board, two finite numbers when present; the game ignores it
+// a light node naming a light no level has is a warning, since the game may make one
+// a missing or mismatched kind is a warning; nothing here writes
+// suggestions are sorted names, read from every manifest and from the project's files by path
+// on the board a node is <scv-logic data-type="bh-<type>">: file id in data-x-node, values as its one line of text
+// node types live inline in the page, one definition per type
+// a wire is a channel named "<from node>@<port>", one per output port, so a fan-out is one channel
+// reading a board back, a channel's name means nothing; only which ends share it
+// a token with no port is the node's first port, as when a drag ends on a node's body
+// textOf and valuesOf are inverses for every value a node type takes
+// a compare reads "<path> <op> <to>", a counter "<step> from <start>", a gate "open" or "closed"
+// a value node reads json or bare text, a one-value type its value, anything else json
+// fromBoard keeps every id it is given; a new node takes the first free "<type>-<n>"
+// an unknown type or unreadable text is a problem and the node is left out, never guessed
+// a use node runs another behaviour, as the type "bh-use--<id>" with that behaviour's inputs and outputs as ports
+// library is { id: behaviour file }, every behaviour of the project
+// given places.behaviours, a use of a missing behaviour, or one leading back to itself, is an error
 
 // one behaviour system with no capabilities, kept per engine, only for its check and its node types
 const checkers = new WeakMap();
@@ -303,8 +300,7 @@ export function boardNodes(data) {
   });
 }
 
-// a board's nodes read back as a behaviour graph; records are { node, type, value, left, top, emits, receives }, the
-// last two as [[channel, port], ...] -> { data: { nodes, wires }, ids: [[record index, id]], problems: string[] }
+// a board's records { node, type, value, left, top, emits, receives } read back as a graph -> { data, ids, problems }
 export function fromBoard(records, types, library = {}) {
   const problems = [], ids = [], nodes = [], taken = new Set();
   const read = records.map((r) => fromBoardType(r.type));
@@ -360,7 +356,7 @@ export function fromBoard(records, types, library = {}) {
   return { data: { nodes, wires }, ids, problems };
 }
 
-// the names the project and the engine give for each kind of thing a value can name
+// the names the project and the engine give for each kind of thing a value can name -> { [names]: [name] }
 export function suggestions(files, manifests = []) {
   const out = { event: new Set(), light: new Set(), "store key": new Set(), graph: new Set(), trigger: new Set(), character: new Set() };
 

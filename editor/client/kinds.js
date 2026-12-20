@@ -1,21 +1,19 @@
-// CONTRACT: KINDS -> [{ id, kind, factory, part, links? }];
-//   resolve(kind, name, read) -> Promise<{ data, chain, problems }>;
-//   checkInstance(kind, path, data, manifest) -> [{ level, from, text }]
-// kinds is what the editor knows about each kind of instance file:
-//   the factory it configures and the part of the file that holds that factory's options
-// owns resolving `extends` chains and checking an instance against its factory's manifest
+// kinds is what the editor knows about each kind of instance file: its factory, and the part holding its options
+// owns resolving extends chains and checking an instance against its factory's manifest
+
+// CONTRACT: resolve(kind, name, read) -> Promise<{ data, chain, problems }>;
+//   checkInstance(kind, path, data, manifest) -> [{ level, from, text }]; KINDS -> [{ id, kind, factory, part, links? }]
 
 // INVARIANTS
 // an instance file is project/<kind id>/<name>.json
-// `extends: "<name>"` names another file of the same kind, whose parts it overrides key by key
-// a chain longer than 8, a cycle, or a missing base is a problem, and resolving stops there with what it has
-// the check reads the manifest, never a list of its own:
-//   a key in the factory's part must be one of the factory's value options,
-//   a key in refs one of its capability options naming an instance by string
-// a link (`links: { target: "characters" }`) is a top-level key naming an instance of another kind
-// it must be a name, and with exists() given, an instance that exists
-// numbers are checked where the manifest says type number, vec3s where it says vec3
-// unknown keys are errors, a mismatched `kind` is a warning
+// extends names another file of the same kind, whose parts it overrides key by key
+// a chain longer than 8, a cycle or a missing base is a problem; resolving stops there with what it has
+// the manifest is the judge: a key in the factory's part must be one of its value options
+// a key in refs must be one of its capability options, naming an instance by string
+// a link is a top-level key naming an instance of another kind: { target: "characters" }
+// with exists() given, what a link names must exist
+// a number or vec3 is checked where the manifest says that type
+// an unknown key is an error, a mismatched kind a warning
 // nothing here writes; the game resolves the same way
 
 export const KINDS = [
@@ -25,7 +23,7 @@ export const KINDS = [
 
 const MAX_CHAIN = 8;
 
-// an instance with its `extends` chain applied: parts merged key by key, the file's own keys winning
+// an instance with its extends chain applied, its own keys winning -> Promise<{ data, chain, problems }>
 export async function resolve(kind, name, read) {
   const problems = [], chain = [];
 
@@ -57,7 +55,7 @@ function merge(base, over) {
   return out;
 }
 
-// problems in one instance file, read against its factory's manifest
+// problems in one instance file, read against its factory's manifest -> [{ level, from, text }]
 export function checkInstance(kind, path, data, manifest, exists) {
   const out = [];
 

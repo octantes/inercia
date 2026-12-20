@@ -19,7 +19,7 @@ Everything else is written once, in its own place:
 ## The editor
 - `editor/` is inercia's editor: an infinite canvas to author a game's project files with, while the game runs in it. `editor/AGENTS.md` is its contract; read it before working there.
 - **It is opt in.** The editor imports the engine; no engine file imports or names the editor (a test holds it). A game that does not use it loads none of it, and a deploy leaves the folder out.
-- **It is a tool, not engine code.** The house style in `CONTRIBUTING.md` holds there too (no final newline, comment columns, line widths; run the aligner), checked by the same tests. The engine's layout, file names, manifests and documentation rules do not.
+- **It is a tool, not engine code.** The file template and the house style in `CONTRIBUTING.md` hold there too (no final newline, comment columns, line widths; run the aligner). The engine's layout, file names, manifests and docs page do not.
 - What the editor needs from the engine is added to the engine as something any tool could use: a manifest field, a method, a trace. Never a special case for the editor.
 - `npm run editor -- <game folder>` registers a game and opens its studio; `npm run editor` starts every registered one. Installed, the same command is `npx inercia`.
 - `npm test` and `npm run test:browser` run both, the engine's and the editor's.

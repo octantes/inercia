@@ -1,12 +1,13 @@
-// CONTRACT: mount({ root, host, emit, signal }) -> void; WORLD -> the default world; worldOf(json) -> world;
-//   sunDirection(sun) -> [x, y, z]
-// world is the inercia-world component's logic: the light every level shares, kept in the project's world.json
+// world is the logic of the world component: the light every level shares, kept in world.json
 // owns the world defaults, the form binding and the sun direction from azimuth and elevation
 
+// CONTRACT: mount({ root, host, emit, signal }) -> void; worldOf(json) -> world; sunDirection(sun) -> [x, y, z];
+//   WORLD -> the default world
+
 // INVARIANTS
-// world.json is { version: 1, sun: { azimuth, elevation, intensity, color, shadows }, ambient: {
-//   intensity, color }, background }
-// azimuth is in degrees from -z (north on the plan) turning toward +x; elevation is degrees above the horizon
+// world.json is { version: 1, sun, ambient: { intensity, color }, background }
+// sun is { azimuth, elevation, intensity, color, shadows }
+// azimuth is in degrees from -z (north on the plan) toward +x; elevation is degrees above the horizon
 // a slider shows its value while dragged and writes the file once, when released
 // a change from anywhere else refills the form
 
@@ -19,13 +20,13 @@ export const WORLD = {
   background: "#100f0f",
 };
 
-// a world from parsed json, filling what is missing
+// a world from parsed json, filling what is missing -> world
 export function worldOf(json) {
   const w = json && typeof json === "object" ? json : {};
   return { ...WORLD, ...w, sun: { ...WORLD.sun, ...w.sun }, ambient: { ...WORLD.ambient, ...w.ambient } };
 }
 
-// the direction sunlight travels, from where the sun stands
+// the direction sunlight travels, from where the sun stands -> [x, y, z]
 export function sunDirection({ azimuth, elevation }) {
   const a = (azimuth * Math.PI) / 180, e = (elevation * Math.PI) / 180;
   return [-Math.sin(a) * Math.cos(e), -Math.sin(e), Math.cos(a) * Math.cos(e)];

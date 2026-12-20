@@ -1,29 +1,23 @@
-// CONTRACT: window.scvStudioHost (classic script, before scavenger's studio script)
-//   -> the studio keeps boards and library in the project,
-//   opens boards on this origin with the editor booted, and shows the setup's projects
-// studio-host is the editor's side of scavenger's studio-host contract (vendor/scavenger docs/studio-host.md):
-//   everything the editor changes in the studio's behaviour is here, as data the studio asks for
-// owns the studio's storage calls to the server, board ids, the board page the editor boots, and the rail's project switcher
+// studio-host is the editor's side of scavenger's studio-host contract: everything it changes in the studio
+// owns the studio's storage calls, board ids, the board page the editor boots, generated pages and the rail's tabs
+
+// CONTRACT: window.scvStudioHost (classic script, before scavenger's studio script) -> boards and library kept in the
+//   project, boards opened on this origin with the editor booted, tabs and projects for the rail
 
 // INVARIANTS
-// the shelf lists top-level boards
-// a child board (inside a window) is reached through its window, or directly at #board/<id>
-// nothing is kept in the browser: boards and the library are project files behind /api/boards
-//   and /api/library, read fresh on every ask
-// a board record's blob is lazy until opened: the shelf lists boards without loading their html
-// a put sends html only when it changed (a real Blob, or another board's html on a duplicate)
-// board ids are readable slugs of the title, unique on the shelf, and name the board's file for good
-// the board page gets the editor's head (import map, boot) and an editor-board meta right after <head>,
-//   replacing any older copy a saved file carries
-// the rail lists every project of the one editor setup; this one is active, the others link to their own port
-// an instance page (board id instance/<kind>/<id>) is generated from patchbay.html with the kind's component, every time:
-//   never stored, never on the shelf
-// each kind is a rail tab listing project/<kind>/*.json as cards; a card opens the instance page
-// a kind that can be made here has a first card: a click makes one under a free name and stays
-//   (nothing opens until its card is clicked); a card's name renames it on click
-// an instance's network (instance/<kind>/<id>/network) is generated the same way, read-only:
-//   its own factory node, and a reference node per shared instance it names, wired
-//   the factory node types live inline in that page, never in the library
+// the shelf lists top-level boards; a child board is reached through its window, or at #board/<id>
+// nothing is kept in the browser: boards and library come from the server, read fresh on every ask
+// a board record's blob is lazy until opened, so the shelf never loads their html
+// a put sends html only when it changed: a real Blob, or another board's html on a duplicate
+// board ids are readable slugs of the title, unique on the shelf, and name the file for good
+// a board page gets the editor's head and an editor-board meta right after <head>, replacing any older copy
+// the rail lists every registered project; this one is active, the others link to their own port
+// an instance page (instance/<kind>/<id>) is generated from patchbay.html every time, never stored or shelved
+// a kind with a tab lists its files as cards, and a card opens the instance page
+// the first card makes a new one under a free name; nothing opens until a card is clicked
+// a card's name renames it on click
+// an instance's network page is generated and read-only: its factory node, and a reference node per shared instance
+// factory node types live inline in that page, never in the library
 
 (() => {
   // one json answer from the editor's server, or its error thrown
@@ -84,9 +78,7 @@
   const OWNED_ICON = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 3.5 10.5 7 7 10.5 3.5 7z"/><path d="M7 6v2M6 7h2"/></svg>';
   const SHARED_ICON = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 7h3l4-3.5M6.5 7l4 3.5"/></svg>';
 
-  // a factory network as patchbay markup: the instance's own factory node,
-  //   the shared instances it names as reference nodes, and the instances it links
-  //   (a rig's target) as owned nodes of their own kind, wired by channel
+  // a factory network as markup: the instance's factory node, shared instances as references, linked ones as owned
   const networkOf = async (kind, data) => {
     const engine = await import("/inercia/index.js");
     const all = (await import("/editor/kinds.js")).KINDS;
@@ -116,8 +108,7 @@
     return [...types.values()].join("") + left + owned;
   };
 
-  // a behaviour board: the engine's node types inline, the file's nodes wired,
-  //   the behaviour bar over them and the game beside
+  // a behaviour board: the engine's node types inline, the file's nodes wired, the bar above and the game beside
   const behaviourRec = async (id, name) => {
     const blank = await (await fetch("/scavenger/patchbay.html", { cache: "no-store" })).text();
     const data = await fetch("/api/file?path=" + encodeURIComponent("behaviours/" + name + ".json"),
@@ -273,8 +264,7 @@
       + '<rect x="' + x + '" y="' + y + '" width="' + pw + '" height="' + ph + '" rx="' + pw / 2 + '" fill="none" stroke="#986C98" stroke-width="1.5"/></svg>');
   };
 
-  // a rig as a card thumbnail, seen from the side: the body it follows, the eye in first person,
-  //   the boom out to the third-person camera
+  // a rig as a card thumbnail, from the side: the body, the first-person eye, the boom to the third-person camera
   const rigThumb = (r) => {
     const k = 100 / 4.5, ground = 128, bodyX = 80, h = 1.75;
     const eye = Number.isFinite(r?.rig?.eyeHeight) ? r.rig.eyeHeight : h * 0.925;
@@ -560,7 +550,6 @@
         const shown = location.hash;
 
         // draw the tab again after a rename or a new one, while it is still the one shown
-        //   (the studio may have drawn it since)
         const redraw = () => this.render(grid, { seq: () => location.hash === shown && grid.isConnected, toast });
         grid.replaceChildren(...(kind.create ? [newCard(kind, names, toast, redraw)] : []), ...names.map((n, i) => {
           const card = document.createElement("article");

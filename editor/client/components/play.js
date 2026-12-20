@@ -1,24 +1,21 @@
-// CONTRACT: mount({ root, host, emit, signal }) -> void
-// play is the inercia-play component's logic: the game in a frame, fed by the project on disk
+// play is the logic of the play component: the game in a frame, fed by the project on disk
 // owns the frame's life: started by hand, reloaded on project changes while following, gone when stopped
 
+// CONTRACT: mount({ root, host, emit, signal }) -> void
+
 // INVARIANTS
-// the game loads exactly what a player would: /game/ reading the project's files, never the editor's memory
-// a camera picked in the bar (or asked for by the cameras tool's "play from here") is passed
-//   as ?camera=<id>; the game starts there
+// the game loads what a player would: /game/ reading the project's files, never the editor's memory
+// the picked camera is passed as ?camera=<id>, and the game starts there
+// data-x-level, data-x-character and data-x-rig pass as ?level=, ?character= and ?rig=; generated pages set them
 // a reload waits for queued writes to land, so the frame never shows an edit older than the board
-// while follow is checked, any saved project change except boards and the library, from anyone,
-//   or a server restart reloads the frame, at most once per 400 ms
-// a behaviour, character or rig file is the exception:
-//   it is posted to the running game ({ editor: "live", path, data }), resolved through its
-// extends chain, and the game applies it without a reload (a character's behaviours list included)
-// a level file still reloads
-// an editor on the page tells play an unsaved state the same way (session "live" { path, data }),
-//   so a drag reaches the game before the file does
-// data-x-level, data-x-character and data-x-rig name the level, character and rig the game loads
-//   (?level=, ?character=, ?rig=); the generated pages set them
+// while following, a saved change or a server restart reloads the frame, at most once per 400 ms
+// boards and the library never reload it
+// a behaviour, character or rig file is posted to the running game instead: { editor: "live", path, data }
+// what is posted is resolved through its extends chain, and the game applies it without a reload
+// an unsaved state broadcast on the session as "live" is posted too, so a drag arrives before the file
 // stopped means no frame at all: no gpu, no audio, nothing running
 // the frame emits "reloaded" out of the component each time it loads
+// an unreadable cameras file is expected while it is being edited: the list shows only the player
 
 import { session } from "editor/session.js";
 import { KINDS, resolve } from "editor/kinds.js";
@@ -110,8 +107,7 @@ export function mount({ root, host, emit, signal }) {
   toggle.addEventListener("click", () => (frame ? stop() : start()), { signal });
   reload.addEventListener("click", () => start(), { signal });
 
-  // the page's own saves count even when the stream is down (a write flushed before it reconnects),
-  //   and a restarted server may hold anything
+  // the page's own saves count even with the stream down, and a restarted server may hold anything
   const offs = [session.on("change", changed), session.on("saved", changed), session.on("hello", (h) => h.restarted && changed({ path: "" }))];
   signal.addEventListener("abort", () => { offs.forEach((off) => off()); clearTimeout(timer); stop(); });
 }

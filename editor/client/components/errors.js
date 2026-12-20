@@ -1,26 +1,26 @@
+// errors is the logic of the errors component: one list of what is wrong, whoever found it
+// owns gathering game reports, project checks and studio conflicts, deduplicating and showing them
+
 // CONTRACT: mount({ root, host, emit, signal }) -> void;
 //   checkProject(files, read, validateRooms, engine?) -> Promise<[{ level, from, text }]>
-// errors is the inercia-errors component's logic: one list of what is wrong, whoever found it
-// owns gathering game reports (from the probe), project checks and studio conflicts, deduplicating and showing them
 
 // INVARIANTS
-// three sources: "game" (the probe in any play frame on this page: console errors and warnings, uncaught errors,
-//   rejections), "project" (checks run over the files), "studio" (refused writes and conflicts)
-// a game report from another origin is ignored; a game's "boot" starts a new run and drops the previous run's reports
+// three sources: "game" (the probe in any play frame), "project" (checks over the files), "studio" (refused writes)
+// a game report from another origin is ignored
+// a game's "boot" starts a new run and drops the previous run's reports
 // identical reports fold into one line with a count
-// the running game's diagnostics (from inercia's monitors, through the probe) are listed like its console errors,
-//   by source; its metrics show as one health line
-// project checks rerun on every project change: every .json parses, level rooms pass inercia's validateRooms,
-//   placed things have unique ids and finite positions,
-// every instance file (kinds.js) resolves its extends chain and fits its factory's manifest, and every behaviour file
-// (behaviours.js) passes inercia's behavr check
-// the component emits the number of errors (not warnings) whenever it changes, so a board can wire it to anything
+// the engine's diagnostics are listed by source, like console errors; its metrics show as one health line
+// project checks rerun on every project change
+// every .json must parse, level rooms pass validateRooms, placed things have unique ids and finite positions
+// every instance file resolves its extends chain and fits its factory's manifest
+// every behaviour file passes inercia's behavr check
+// the component emits the number of errors, warnings left out, whenever it changes
 
 import { KINDS, resolve, checkInstance } from "editor/kinds.js";
 import { checkBehaviour } from "editor/behaviours.js";
 import { session } from "editor/session.js";
 
-// the problems in a project's files
+// the problems in a project's files -> Promise<[{ level, from, text }]>
 export async function checkProject(files, read, validateRooms, engine) {
   const out = [];
 

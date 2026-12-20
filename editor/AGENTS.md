@@ -62,7 +62,7 @@ the part of inercia that authors games, opt in: the engine never imports it, and
 - **two tools on one page share the session origin.** a tool recognises its own writes by comparing text, not origin
 - **node icons are inline svg**, drawn like scavenger's own: `<svg viewBox="0 0 14 14">`, 1px lines on half pixels, no fill or colour of their own (the patchbay styles them), and a square bounding box centred on 7,7 (3.5 to 10.5 both ways) so they sit optically centred: draw a shape that is square by nature, never squash a tall one; never a text glyph
 - **node colours follow scavenger's semantics**: cristal (`--input`) for sources and the default, lirio (`--output`) for what produces or holds a result; the icon is drawn dark on that colour, so never a dark or grey node colour
-- files follow the engine template (CONTRACT lines, "x is", "owns", INVARIANTS, a comment above every named function), enforced by `tests/template.test.mjs`
+- files follow the engine template (`CONTRIBUTING.md`): "x is" and "owns" on one line each, one CONTRACT, RETURNS when needed, INVARIANTS of one line each, a one-line comment above every named function. `tests/template.test.mjs` holds it
 
 ## project format
 

@@ -1,14 +1,15 @@
+// inspect is the logic of the inspect component: the one selected node of the behaviour board it sits on
+// owns showing that node's type, its values as fields, and its ports with what each carries
+
 // CONTRACT: mount({ root, host, emit, signal }) -> void
-// inspect is the inercia-inspect component's logic: the one selected node of the behaviour board it sits on
-// owns showing that node's type, its values as fields and its ports with what each carries; the node is the truth
 
 // INVARIANTS
-// a field change writes the node's one line of text (textOf), the same text typed on the node; the behaviour bar saves it
-// a value whose spec names something ("event", "light", "store key", "graph") offers what the project has: events every
-// engine factory declares and every on or emit node uses, lights of every level, keys every get or set node uses
-// a compare's to offers trigger ids when its path is trigger or name, and characters ({self} first) when it is entity
-// a use node shows the ports of the behaviour it runs, each with no doc; text that does not read shows as a problem
-// it reads the selection from the board (the patchbay's selection()) a few times a second, and never changes it
+// the node is the truth: a field change writes its one line of text, and the behaviour bar saves it
+// a value whose spec names something (an event, light, store key or graph) offers what the project has
+// a compare's to offers trigger ids when its path is trigger or name, characters ({self} first) when it is entity
+// a use node shows the ports of the behaviour it runs, each with no doc
+// text that does not read shows as a problem
+// it polls the board's selection a few times a second, and never changes it
 
 import { session } from "editor/session.js";
 import { nodeTypes, textOf, valuesOf, portsOf, suggestions } from "editor/behaviours.js";

@@ -1,21 +1,21 @@
-// CONTRACT: mount({ root, host, emit, signal }) -> void
-// CONTRACT: snap(v, step?) -> number; levelOf(json) -> level; roomAt(rooms, p) -> index | -1
-// rooms is the inercia-rooms component's logic: a top-down plan editor whose only state is a project level file
-// owns plan drawing, the select and draw tools, vertex and room drags, doors, room properties and the editor's own undo
+// rooms is the logic of the rooms component: a top-down plan editor whose only state is a level file
+// owns plan drawing, the select and draw tools, vertex and room drags, doors, room properties and its own undo
+
+// CONTRACT: mount({ root, host, emit, signal }) -> void; snap(v, step?) -> number; levelOf(json) -> level;
+//   roomAt(rooms, p) -> index | -1
 
 // INVARIANTS
-// data-x-level on the element (a level board) picks levels/<level>.json over the slot's value
 // the level file is the truth: every finished gesture writes it whole through the session
+// data-x-level, set by a level board, picks levels/<level>.json over the slot's value
 // a drag shows live but writes once, on release
-// a change to the file from anywhere else (another tool on this page, a text editor, git) replaces
-//   the plan unless a drag is under way
+// an outside change replaces the plan unless a drag is under way
 // a level is { version: 1, wallHeight, rooms: [{ id, zone, points, doors, ceiling }] }
 // ids are stable and never reused, so other files may point at a room
 // points snap to a 0.25 m grid
-// rooms are checked with inercia's validateRooms and invalid ones are drawn red with the reason below
-// the plan view is x right, z down, in metres; the wheel zooms about the pointer, a middle or right drag pans
-// plain clicks and drags inside the plan are the editor's, never the patchbay's; ctrl drags still move the item
-// undo (ctrl+z / ctrl+shift+z with the plan focused) steps through this editor's own writes
+// rooms pass inercia's validateRooms; an invalid one is drawn red, with the reason below
+// the plan is x right, z down, in metres; the wheel zooms about the pointer, a middle or right drag pans
+// plain clicks and drags on the plan are the tool's, never the patchbay's; ctrl drags still move the item
+// undo (ctrl+z, ctrl+shift+z with the plan focused) steps through this tool's own writes
 // every write emits { path, rooms } out of the component
 
 import { session } from "editor/session.js";
@@ -24,10 +24,10 @@ const GRID = 0.25;
 const HIT = 8;
 const DOOR = 1;
 
-// snap a coordinate to the grid
+// snap a coordinate to the grid -> number
 export const snap = (v, step = GRID) => Math.round(v / step) * step;
 
-// a level from parsed json, filling what is missing
+// a level from parsed json, filling what is missing -> level
 export function levelOf(json) {
   const level = json && typeof json === "object" ? json : {};
   return {
@@ -52,7 +52,7 @@ function inside(points, [x, z]) {
   return hit;
 }
 
-// the topmost room containing a point, or -1
+// the topmost room containing a point, or -1 -> index | -1
 export function roomAt(rooms, p) {
   for (let i = rooms.length - 1; i >= 0; i--) if (rooms[i].points.length >= 3 && inside(rooms[i].points, p)) return i;
   return -1;

@@ -1,6 +1,7 @@
-// CONTRACT: CATALOG -> [{ source, tag?, node?, title, about, size }]; SOURCES -> [source]
-// catalog is the list of the editor's tools: what boot registers on every board and what the studio's library offers
+// catalog is the list of the editor's tools: what boot registers on every board and the library offers
 // owns tool names, their one-line descriptions and their authoring files
+
+// CONTRACT: CATALOG -> [{ source, tag?, node?, title, about }]; SOURCES -> [source]
 
 // INVARIANTS
 // every tool is one authoring file under client/; a component entry names its tag, a node entry its node type

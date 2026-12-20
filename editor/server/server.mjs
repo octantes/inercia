@@ -1,31 +1,26 @@
-// CONTRACT: startEditor({ game, project?, port?, host?, name?, projects? }) -> Promise<{
-//   url, port, project, boards, close }>
-// server is the editor's backbone: it serves the studio page, the engine, the game and the project api from one origin
+// server is the editor's backbone: it serves the studio, the engine, the game and the project api from one origin
 // owns the studio page assembly, the http api over the project, change events and git history
 
+// CONTRACT: startEditor({ game, project?, port?, host?, name?, projects? }) -> Promise<studio>; stripEditor(html) -> html;
+//   injectEditor(html, id?) -> html; HEAD -> the editor's head parts
+
+// RETURNS: studio { url, port, project, boards, instance, close() }
+
 // INVARIANTS
-// / is the studio: scavenger's own studio (shelf of boards, library, board view),
-//   built into client/studio.html by tools/build-studio.mjs, keeping boards and library in the project
-// a board is always served running the pinned runtime (runtime.mjs swaps its frozen runtime scripts)
-// its next save writes the upgrade to disk
-// /board/<id> is one board page on its own (/board is the first board on the shelf):
-//   boards/<id>.html, or a blank patchbay, with the editor's head parts injected
-// the editor's head parts carry data-x-editor (scavenger never reads, routes or strips data-x-*):
-//   they are stripped from every saved board and injected fresh on every serve, so a board always boots the current editor
-// /inercia/ serves the engine, /editor/ the studio client, /game/ the game folder (its project included),
-//   /scavenger/ the pinned scavenger files (patchbay, examples, bookmarklet, quests)
-// file writes go through project.write with the client's base version
+// / is scavenger's own studio, built into client/studio.html, keeping boards and library in the project
+// a board is always served on the pinned runtime; its next save writes the upgrade to disk
+// /board/<id> is one board on its own, saved or blank; /board is the first on the shelf
+// the editor's head parts carry data-x-editor, are stripped from every saved board and injected on every serve
+// /inercia/ is the engine, /editor/ the studio client, /game/ the game folder, /scavenger/ the pinned files
+// a file write carries the client's base version
 // a stale base answers 409 with the current version and where the refused bytes were kept
-// /api/projects lists every project of the one editor setup (projects.mjs) for the rail's switcher:
-//   [{ name, port, boards, current }]; a studio started alone lists only itself
-// /api/info names the project with an id stable across restarts (its folder's hash),
-//   so a page's unsaved queue is kept per project
-// /api/events is a server-sent event stream: "hello" with this run's instance id first,
-//   then "change" { path, version, origin } for every write, removal and outside edit
-// .inercia/ (journal, conflicts, temp files) ignores itself in git; commits and history cover the project folder only
-// the studio page is not cross-origin isolated, so harvested and remote content on the board keeps loading
-// a game page asked for with ?editor (the play tool does) gets the editor's probe injected ahead of its scripts
-// without it the game is served untouched
+// /api/projects lists every registered project for the rail; a studio started alone lists only itself
+// /api/info names the project by its folder's hash, stable across restarts, so a page's queue is kept per project
+// /api/events streams "hello" with this run's id, then "change" { path, version, origin } for every change
+// .inercia/ (journal, conflicts, temp files) ignores itself in git
+// commits and history cover the project folder only
+// the studio page is not cross-origin isolated, so remote content on a board keeps loading
+// a game page asked for with ?editor gets the probe ahead of its scripts; without it, it is served untouched
 
 import fs from "node:fs";
 import path from "node:path";
@@ -56,15 +51,14 @@ export const HEAD = [
   `<script type="module" src="/editor/boot.js" data-x-editor></script>`,
 ].join("\n");
 
-// a board's html without the editor's head parts
+// a board's html without the editor's head parts -> html
 export function stripEditor(html) {
   return html
     .replace(/<(script|style)\b[^>]*\bdata-x-editor\b[^>]*>[\s\S]*?<\/\1>\s*/gi, "")
     .replace(/<(link|meta)\b[^>]*\bdata-x-editor\b[^>]*>\s*/gi, "");
 }
 
-// a board's html with the editor's head parts placed right after <head>, ahead of every script
-// a board id rides along as a meta
+// a board's html with the editor's head parts right after <head>, its id as a meta -> html
 export function injectEditor(html, id = null) {
   const clean = stripEditor(html);
   const at = clean.search(/<head[^>]*>/i);
@@ -114,7 +108,7 @@ function baseOf(req) {
   return b === "null" ? null : String(b);
 }
 
-// start the studio for a game folder
+// start the studio for a game folder -> Promise<studio>
 export async function startEditor({ game, project, port = 0, host = "127.0.0.1", name, projects } = {}) {
   if (typeof game !== "string") throw new TypeError("startEditor needs the game folder");
 

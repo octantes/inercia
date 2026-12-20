@@ -1,16 +1,14 @@
-// CONTRACT: node tools/build-studio.mjs -> writes client/studio.html and client/library.js
-// build-studio is how the editor's studio stays scavenger's studio:
-//   the pinned vendor/scavenger/index.html with the fewest changes that make it the editor's
+// build-studio is how the editor's studio stays scavenger's studio: the pinned index.html with the fewest changes
 // owns every change made to scavenger's studio, and the library entries for the editor's own tools
 
+// CONTRACT: node tools/build-studio.mjs -> writes client/studio.html and client/library.js
+
 // INVARIANTS
-// every change is an exact replacement that must match once (or the count given)
-// a scavenger update that moves its target fails the build loudly instead of shipping a half-changed studio
-// the build only changes what a host cannot: the title and <inercia> brand, the landing page gone (markup and script),
-//   scavenger's files loaded from /scavenger/, and the editor's host script and library loaded first
-// the editor's behaviour (storage in the project, the unsandboxed board booting the editor, the projects in the rail, the
-//   editor's library section) is client/studio-host.js, through scavenger's studio-host contract
-// everything else (styles, shelf, drafts, trash, library drawer, dialogs, exports, keys) is scavenger's, untouched
+// every change is an exact replacement that must match once, or the count given
+// a scavenger update that moves its target fails the build, never ships a half-changed studio
+// the build changes only what a host cannot: title, brand, no landing page, /scavenger/ paths, the host loaded first
+// how the studio behaves is client/studio-host.js, through scavenger's studio-host contract
+// everything else (styles, shelf, drafts, trash, dialogs, exports, keys) is scavenger's, untouched
 
 import fs from "node:fs";
 import path from "node:path";
@@ -51,8 +49,7 @@ if (blank < 0 || showcase < 0 || !html.slice(showcase, showcaseEnd).includes("fu
 html = html.slice(0, showcase) + html.slice(showcaseEnd);
 
 // scavenger's own files from the pinned copy
-// the editor's behaviour arrives through scavenger's studio-host contract (client/studio-host.js),
-//   loaded ahead of the studio's script
+// the editor's behaviour arrives through client/studio-host.js, loaded ahead of the studio's script
 swap('<script src="examples/catalog.js"></script>',
   '<script src="/scavenger/examples/catalog.js"></script>\n<script src="/editor/library.js"></script>\n<script src="/editor/studio-host.js"></script>');
 swap("</head>", '<link rel="stylesheet" href="/editor/studio-host.css">\n</head>');

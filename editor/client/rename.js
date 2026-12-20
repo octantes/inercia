@@ -1,25 +1,24 @@
+// rename is what renaming an instance changes in the rest of the project: every file that names it
+// owns the list of places a name is referenced, and applying a rename through the server's file api
+
 // CONTRACT: renames(folder, from, to, files) -> [{ path, data }]; freeName(base, taken) -> string;
-//   validName(name) -> boolean
-// CONTRACT: moveAsset(from, to) -> Promise<void>; assetUsers(path) -> Promise<[path]>;
-//   writeBytes(path, bytes, base?) -> Promise<void>
-// CONTRACT: applyRename(folder, from, to) -> Promise<void>; readFile(path) -> Promise<{ data, version } | null>;
-//   writeFile(path, data, base?) -> Promise<void>
-// rename is what renaming an instance changes in the rest of the project: every file that names it by name
-// owns the list of places a name is referenced (renames, pure) and applying a rename through the server's file api
+//   validName(name) -> boolean; applyRename(folder, from, to) -> Promise<void>; moveAsset(from, to) -> Promise<void>;
+//   assetUsers(path) -> Promise<[path]>; readFile(path) -> Promise<{ data, version } | null>;
+//   writeFile(path, data, base?) -> Promise<void>; writeBytes(path, bytes, base?) -> Promise<void>
 
 // INVARIANTS
-// files is a Map of project path -> parsed json; only files that change are returned, each as its whole new data
-// a name is referenced by: extends (same folder), a rig's target (characters), a character's rig (rigs), a character's or
-// a level's behaviours list (behaviours), a use node's graph (behaviours), a level's placed characters (characters)
+// files is a Map of project path -> parsed json; only changed files are returned, each as its whole new data
+// a character is named by extends, a rig's target and a level's placed characters
+// a rig is named by extends and a character's rig; a behaviour by behaviours lists and use nodes
 // a name is lowercase letters, digits, - and _, starting with a letter or a digit
-// applyRename writes the new file first, then every file naming the old one, each over the version it was read at, then
-// removes the old one; a file changed meanwhile refuses its write (409) and the rename stops there, saying which
-// a level moves with the files beside it (levels/<name>.<kind>.json); a character's own rig (named after it, used by no
-// other character) is renamed with it, so owned names never drift; a shared rig keeps its own name
-// an asset moves with its provenance, and every json file naming its path follows (client/assets.js)
-// it talks to the server directly, not through a session, so it works from the studio page and from a board alike
+// applyRename writes the new file, then every file naming the old one, then removes the old one
+// each write goes over the version it was read at; a file changed meanwhile stops the rename, saying which
+// a level moves with the files beside it, levels/<name>.<kind>.json
+// a character's own rig, named after it and used by no other, is renamed with it; a shared rig keeps its name
+// an asset moves with its provenance, and every json file naming its path follows
+// it talks to the server directly, not through a session, so it works from the shelf and from a board alike
 
-// whether a string can name an instance
+// whether a string can name an instance -> boolean
 export function validName(name) {
   return typeof name === "string" && /^[a-z0-9][a-z0-9_-]*$/.test(name);
 }
@@ -72,7 +71,7 @@ export function renames(folder, from, to, files) {
   return out;
 }
 
-// one project file with its version, or null when absent
+// one project file with its version, or null when absent -> Promise<{ data, version } | null>
 export async function readFile(path) {
   const res = await fetch("/api/file?path=" + encodeURIComponent(path), { cache: "no-store" });
   return res.ok ? { data: await res.json().catch(() => null), version: res.headers.get("x-editor-version") } : null;

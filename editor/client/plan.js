@@ -1,8 +1,9 @@
-// CONTRACT: createPlan(canvas, host) -> { view, toPlan(e), toPx(p), pxDist(a, b), frame(points), zoomAt(e), panBy(dx, dy),
-//   clear(), grid(), rooms(list, { faint? }), colors() }
-// CONTRACT: snap(v, step?) -> number; hex(color) -> "#rrggbb"; rgb(hex) -> [r, g, b] in 0..1
 // plan is the shared top-down view every placement tool draws on: x right, z down, in metres
 // owns view math (centre, scale, pointer mapping through the board's zoom), the grid and the room backdrop
+
+// CONTRACT: createPlan(canvas, host) -> { view, toPlan(e), toPx(p), pxDist(a, b), frame(points), zoomAt(e), panBy(dx, dy),
+//   clear(), grid(), rooms(list, { faint? }), colors() }; snap(v, step?) -> number; hex(color) -> "#rrggbb";
+//   rgb(hex) -> [r, g, b] in 0..1
 
 // INVARIANTS
 // pointer mapping goes through the canvas's on-screen rect, so it stays right at any board zoom or item scale
@@ -11,10 +12,10 @@
 
 export const GRID = 0.25;
 
-// snap a coordinate to the grid
+// snap a coordinate to the grid -> number
 export const snap = (v, step = GRID) => Math.round(v / step) * step;
 
-// a colour as #rrggbb from #rgb, #rrggbb or an [r, g, b] in 0..1
+// a colour as #rrggbb from #rgb, #rrggbb or an [r, g, b] in 0..1 -> "#rrggbb"
 export function hex(color) {
   if (Array.isArray(color)) return "#" + color.slice(0, 3).map((c) => Math.round(Math.max(0, Math.min(1, c)) * 255).toString(16).padStart(2, "0")).join("");
   const s = String(color ?? "#ffffff").trim();
@@ -22,13 +23,13 @@ export function hex(color) {
   return /^#[0-9a-f]{6}$/i.test(s) ? s.toLowerCase() : "#ffffff";
 }
 
-// a #rrggbb colour as [r, g, b] in 0..1
+// a #rrggbb colour as [r, g, b] in 0..1 -> [r, g, b]
 export function rgb(color) {
   const h = hex(color);
   return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 }
 
-// a plan over a canvas inside a component host
+// a plan over a canvas inside a component host -> plan
 export function createPlan(canvas, host) {
   const ctx = canvas.getContext("2d");
   const view = { x: 0, z: 0, scale: 32 };
