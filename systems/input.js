@@ -19,8 +19,8 @@
 // blur, visibility loss, and lock loss release held and transient state
 // listeners are removed on dispose
 // pointer lock asks for raw (unadjusted) movement first and falls back to a plain lock when the browser refuses it
-// while locked, a cursor-warp spike is dropped: a jump over spikeMin px right after the lock,
-// or a reversal spikeRatio times the last movement (and over spikeMin); pointerSpike false keeps every event
+// while locked, a cursor-warp spike is dropped: a jump over spikeMin px right after the lock, or a sudden reversal
+// a reversal is a spike when over spikeMin and spikeRatio times the last movement; pointerSpike false keeps every event
 // options.window and options.document override the view and document the target implies
 // setEnabled(false) stops all intake and clears every held and pressed state; re-enabling starts clean
 // contextmenu is prevented on the target and document unless preventContextMenu: false

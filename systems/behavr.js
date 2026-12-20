@@ -12,43 +12,41 @@
 
 // INVARIANTS
 // a graph is data and never holds code: { nodes: [{ id, type, values }], wires: [{ from: [node, port], to: [node, port] }] }
-// a node type is code; a graph only names it: the built-in types plus options.nodes, which may not replace a built-in
-// a type describes itself for tools: doc, its ports (inputs, outputs) and what each carries (docs: { port: text }), its
-// values' specs ({ kind, default, values, doc, names }); names says what a string value names: "event", "store key",
-// "light" or "graph", or anything a game's own type names; nodeTypes() hands all of it out as plain data
-// an event on the bus is queued as it is emitted; tick delivers what was queued before it, so one emitted during
-// a tick, by a graph or a listener, lands on the next and nothing recurses
+// a node type is code a graph only names: the built-in types plus options.nodes, which never replace one
+// a type describes itself for tools: its doc, its ports (inputs, outputs), what each carries (docs) and its values' specs
+// a value spec is { kind, default, values, doc, names }; nodeTypes() hands every type out as plain data
+// names says what a string value names: "event", "store key", "light", "graph", or anything a game's own type names
+// an event is queued as it is emitted and delivered by the next tick, so one emitted during a tick never recurses
 // tick runs waits first, then the queue in arrival order: graphs in the order they were set, on nodes in file order
 // values travel wires breadth first in file order, within the tick that sent them
 // time is counted in ticks and chance is ctx.random: two runs with one seed and the same events run the same
 // a tick delivers at most 10000 values per graph; past that the graph stops for the tick and reports overload
 // the queue holds at most 10000 events; one past that is dropped, counted, and reported as overload once per tick
-// every queued event gets the next seq, the tick it was queued in (at), and its cause: the graph and node whose emit
-// sent it, or null for one from outside; seq never repeats within a run, snapshots included
+// a queued event gets the next seq, its tick (at) and its cause: the graph and node that emitted it, or null from outside
+// seq never repeats within a run, snapshots included
 // pending() is what the next tick will deliver, in order, and every wait still counting down: what comes next
-// a trace of each tick (the waits, every event with the nodes it reached in arrival order, the queue it leaves) goes
-// to onTrace listeners after the tick; it is built only while one listens or options.trace is set
+// after each tick its trace (waits, events with the nodes they reached in order, the queue left) goes to onTrace listeners
+// a trace is built only while someone listens or options.trace is set
 // inspection never feeds back: nothing about a tick is emitted on the bus, so graphs never react to their own bookkeeping
-// setGraph never throws on authored data: a graph with problems is reported as graph and not taken, and the version
-// already running keeps running
+// setGraph never throws on authored data: a graph with problems is reported as graph, and the running version stays
 // setGraph on a running id keeps the state of every node whose id and type are unchanged
-// a node that throws, or needs a capability this system lacks, is reported as node and the tick goes on
+// a node that throws, or needs a capability this system lacks, is reported as node, and the tick continues
 // snapshot() is plain data when the queued payloads are, and restore(snapshot) resumes the same run
-// an on node sends the event's payload as is; telling events of one type apart by what they carry (which trigger,
-// which entity) is a compare after it, on a path into the payload, never a value on the on node
+// an on node sends the event's payload as is; events of one type are told apart by a compare after it, never by the on node
 // a light node finds its light through lighting.getLight, by the id or name the graph gives it
 // a graph is known once taken; setGraph(id, graph, { run: false }) knows it without running it, so it can be used
-// a use node runs a known graph inside its own: its inputs are the used graph's input nodes by name, its outputs its
-// output nodes; each use is its own copy, with its own state, and its on nodes, waits and chance run like any
-// a used graph is laid into the graph using it when that one is taken: its nodes run as "<use>/<node>", nested uses
-// as "<use>/<use>/<node>", so traces, pending and snapshots name them that way
-// taking a graph again retakes every running graph that uses it, keeping their state as setGraph does; a retake that
-// fails is reported as graph and the running version stays; a graph that uses itself, at any depth, is refused
+// a use node runs a known graph inside its own: its ports are the used graph's input and output nodes, by name
+// each use is its own copy, with its own state; its on nodes, waits and chance run like any graph's
+// a used graph is laid in when its user is taken: its nodes run as "<use>/<node>", nested ones as "<use>/<use>/<node>"
+// traces, pending and snapshots name laid-in nodes by those paths
+// taking a graph again retakes every running graph that uses it, keeping their state as setGraph does
+// a failed retake is reported as graph and the running version stays
+// a graph that uses itself, at any depth, is refused
 // a graph using one not known yet is reported as graph and held; it is taken as soon as every graph it uses is known
 // removing a graph leaves the graphs that already laid it in running as they are, and stops every copy attached of it
-// attach(id, self) runs a known graph once more as its own copy, "<id>@<self>", for one thing it belongs to (a
-// character): every string value "{self}" in it, and in the graphs it uses, reads as self; each copy keeps its own
-// state, is taken again whenever its graph is, and is named so in graphs(), traces, pending and snapshots
+// attach(id, self) runs a known graph once more as its own copy, "<id>@<self>", for one thing it belongs to (a character)
+// in an attached copy every string value "{self}", in it and in the graphs it uses, reads as self
+// each copy keeps its own state, is retaken with its graph, and goes by "<id>@<self>" in graphs(), traces and snapshots
 // attaching a graph not known yet holds the copy until it is; detach(id, self) stops it; a graph id never holds "@"
 
 import { defineFactory, finishApi, reporter } from "../control/factory.js";

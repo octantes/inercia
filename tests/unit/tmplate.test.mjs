@@ -232,6 +232,29 @@ test("no line of code passes 165 characters, so every file fits the screen; docu
 
   assert.deepEqual(long, [], "split these lines in two");
 });
+
+// whether an invariant line ends mid-sentence or carries on from the one above it
+function wrapped(line) {
+  const text = line.slice(3).trim();
+  return line.startsWith("//  ")
+    || /([,:;(\-]|\b(a|an|the|and|or|but|so|of|to|in|on|by|for|with|from|its|their|than|which|whose|that|is|are|were|be))$/.test(text)
+    || /^(so|and|or|but|which|than|then|nor|were)\b/.test(text)
+    || /^[a-z]+\)/.test(text);
+}
+
+test("every invariant is one line: none ends mid-sentence or carries on from the one above, so each says one thing", () => {
+  const long = [];
+
+  for (const file of engineFiles()) {
+    const lines = linesOf(file);
+    const at = lines.indexOf("// INVARIANTS");
+    if (at < 0) continue;
+    for (let i = at + 1; lines[i]?.startsWith("//"); i++) if (wrapped(lines[i])) long.push(file + ":" + (i + 1) + " " + lines[i]);
+  }
+
+  assert.deepEqual(long, [], "shorten each to one line, or split it into rules that stand alone");
+});
+
 test("no invariant repeats another in the same file", () => {
   const STOP = new Set("the and its are one every when that this not never only into than then their there once each any all for with from".split(" "));
 

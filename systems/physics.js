@@ -12,27 +12,23 @@
 // bodies are stepped in creation order with no randomness, so the same inputs give the same motion
 // dynamic bodies integrate gravity and forces; static ones never move; kinematic ones move by follow or setPosition
 // kinematic bodies push dynamic ones with infinite mass
-// penetration is fixed by split impulses: pseudo velocities that move positions this step, then are discarded
-// so resting bodies carry no correction velocity
+// penetration is fixed by split impulses, pseudo velocities dropped after the step, so resting bodies carry no correction
 // contacts are matched across steps by pair and quantized local point and warm-started with last step's impulses
 // a bounce rebounds from the speed at the surface, so a lively ball loses height each bounce and sleeps
 // contact normals point from b toward a; a capsule cap past a triangle's plane is pushed back to the body's side
 // impulses never pull (accumulated normal impulse >= 0), and friction stays inside the coulomb cone
 // rollingFriction slows spin by coefficient * m * g * radius while touching, so balls and capsules roll to a stop
-// a sleeping body is infinite mass to the solver until it wakes;
+// a sleeping body is infinite mass to the solver until it wakes
 // a body below the sleep thresholds for sleepTime sleeps; contact with a moving body, an impulse or set* wakes it
 // the world (mesh colliders and scene boxes) is static to physics; entities that carry a body are never world boxes
-// a body writes its position and rotation into entity.local after every step, so scene interpolation applies as is
-// bodies live in world space; a parented entity's pose is written through the inverse of its parent's world
-// so the parent's offset is never applied twice
-// createBody refuses what would poison the solver: non-positive or non-finite sizes, bad friction or damping,
-// restitution outside 0..1, a non-finite pose or velocity
+// a body writes its position and rotation into entity.local after every step, so scene interpolation applies unchanged
+// bodies live in world space; a parented entity's pose goes through its parent's inverse world, so no offset applies twice
+// createBody refuses what would poison the solver: bad sizes, friction, damping, restitution, pose or velocity
 // capsules stand along their local y axis; height is the full height including both caps
 // a dynamic body moving over half its inner radius in a step first sweeps that sphere against the static world
-// it stops at the hit and bounces by its restitution, so thrown bodies never tunnel through thin walls
+// a swept body stops at the hit and bounces by its restitution, so thrown bodies never tunnel through thin walls
 // the sweep uses collision when given, else the scene's boxes, so CCD never depends on an optional capability
-// it then sweeps against every other body along their relative motion; at first touch both stop short and bounce
-// so a fast body never passes through another
+// a fast body also sweeps every other body along their relative motion: both stop at first touch and bounce, never passing
 
 import { defineFactory, finishApi, vec3Arg } from "../control/factory.js";
 import { closestPointTriangle, closestSegmentSegment, triangleNormal } from "../services/physcs/trimath.js";

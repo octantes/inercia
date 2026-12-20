@@ -22,8 +22,7 @@
 // every report.*("code") in a file is declared in its manifest's reports (tests/unit/factory.test.mjs)
 // a report record is plain json-safe data: { kind, code, source, message, t, error?: { name, message, stack }, detail? }
 // reporting never throws: a throwing listener is isolated and counted; unheard, each distinct message warns once
-// reporting never recurses: all deliveries run through one relay, and a report raised during one is queued after it
-// so no listener ever re-enters the chain
+// reporting never recurses: every delivery runs through one relay, and a report raised during one queues after it
 // the relay is bounded: at most 256 deliveries wait and a drain runs at most 1024; overflow counts in relayStats()
 // every record carries t, monotonic ms (performance.now), so diagnostics line up with frames on one timeline
 // a report keeps its last 32 records; nothing grows without bound
