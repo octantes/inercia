@@ -5,7 +5,8 @@
 // INVARIANTS
 // the file is the truth: the list is its behaviours key, and every change here is one write of that file, flushed at once
 // clicking a name opens that behaviour's board; × takes it off the list and never deletes the behaviour file
-// new makes behaviours/<free name>.json, empty, and puts it on the list; it opens only when its name is clicked; attach puts an existing one on the list
+// new makes behaviours/<free name>.json, empty, and puts it on the list; it opens only when its name is clicked
+// attach puts an existing one on the list
 // a listed behaviour with no file is shown, marked, so the list never hides what the game will miss
 // the component emits the list whenever it changes
 
@@ -32,6 +33,7 @@ export function mount({ root, host, emit, signal }) {
   const path = /^(characters|levels)\/[\w-]+\.json$/.test(host.dataset.xFile ?? "") ? host.dataset.xFile : null;
   if (!path) { note.textContent = "no file"; return; }
   const file = session.file(path);
+
   let data = null, all = [];
 
   // the list as the file holds it
@@ -42,6 +44,7 @@ export function mount({ root, host, emit, signal }) {
     data = { ...(data ?? { version: 1 }), behaviours: next };
     paint();
     await file.write(data);
+
     // on disk before anything leaves the board
     await session.flush();
     emit(next);
@@ -51,15 +54,20 @@ export function mount({ root, host, emit, signal }) {
   const paint = () => {
     const names = listed();
     note.textContent = names.length ? names.length + " run" : "none yet";
+
     list.replaceChildren(...names.map((n) => {
       const li = document.createElement("li");
       li.dataset.xName = n;
+
       if (!all.includes(n)) { li.dataset.xMissing = ""; li.title = "behaviours/" + n + ".json does not exist"; }
+
       const b = Object.assign(document.createElement("b"), { textContent: n, title: "open its board" });
       b.addEventListener("click", () => open(n));
+
       const x = Object.assign(document.createElement("button"), { textContent: "×", title: "take it off this list; the behaviour stays" });
       x.addEventListener("click", () => put(listed().filter((m) => m !== n)));
       li.append(b, x);
+
       return li;
     }));
     pick.replaceChildren(Object.assign(document.createElement("option"), { value: "", textContent: "attach…" }),

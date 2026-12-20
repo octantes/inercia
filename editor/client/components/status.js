@@ -22,6 +22,7 @@ export function mount({ root, host, emit, signal }) {
   // one of the shadow's marked parts
   const $ = (k) => root.querySelector(`[data-x-${k}]`);
   const dot = $("dot"), line = $("line"), error = $("error"), changes = $("changes"), commits = $("commits"), message = $("message"), button = $("commit");
+
   let files = { online: false }, canvas = board.state(), history = { git: false, commits: [], changes: [] }, refreshing = 0;
 
   // draw the status line
@@ -35,12 +36,17 @@ export function mount({ root, host, emit, signal }) {
       ["ok", canvas.savedAt || files.lastSaved ? "saved " + ago(Math.max(canvas.savedAt, files.lastSaved)) : "up to date"];
     dot.className = "dot " + look;
     line.textContent = text;
+
     const err = files.error || canvas.error;
     error.hidden = !err;
     error.textContent = err ?? "";
+
     changes.replaceChildren(...history.changes.map((c) => Object.assign(document.createElement("li"), { textContent: `${c.state.padEnd(2)} ${c.path}` })));
-    commits.replaceChildren(...(history.git ? history.commits.slice(0, 8) : []).map((c) => Object.assign(document.createElement("li"), { textContent: `${c.hash.slice(0, 7)} ${c.subject}`, title: new Date(c.t).toLocaleString() })));
+    commits.replaceChildren(...(history.git ? history.commits.slice(0, 8)
+      : []).map((c) => Object.assign(document.createElement("li"), { textContent: `${c.hash.slice(0, 7)} ${c.subject}`, title: new Date(c.t).toLocaleString() })));
+
     if (!history.git) commits.replaceChildren(Object.assign(document.createElement("li"), { textContent: "not a git repository" }));
+
     button.disabled = !history.git || !message.value.trim() || (!history.changes.length && !files.pending && !canvas.dirty);
   };
 
@@ -61,6 +67,7 @@ export function mount({ root, host, emit, signal }) {
     session.on("hello", refresh),
   ];
   signal.addEventListener("abort", () => { offs.forEach((off) => off()); clearTimeout(refreshing); });
+
   const tick = setInterval(paint, 10000);
   signal.addEventListener("abort", () => clearInterval(tick));
 
@@ -69,7 +76,9 @@ export function mount({ root, host, emit, signal }) {
   button.addEventListener("click", async () => {
     const text = message.value.trim();
     if (!text) return;
+
     button.disabled = true;
+
     try {
       await session.flush();
       await board.saveNow();
@@ -81,7 +90,9 @@ export function mount({ root, host, emit, signal }) {
       error.hidden = false;
       error.textContent = e.message;
     }
+
     history = await session.history().catch(() => history);
+
     paint();
   }, { signal });
   session.history().then((h) => { history = h; paint(); }, () => {});

@@ -1,11 +1,13 @@
-// CONTRACT: bind(ctx) -> void; parseRef(text) -> { path, keys } | null; getAt(obj, keys) -> value; setAt(obj, keys, value) -> obj
+// CONTRACT: bind(ctx) -> void; parseRef(text) -> { path, keys } | null; getAt(obj, keys) -> value;
+//   setAt(obj, keys, value) -> obj
 // value is the project-value node's logic: one key of one project json file, read and written through the session
 // owns the "file.json#a.b" reference, reading the key on every change and writing it on every received value
 
 // INVARIANTS
 // the file is the truth: the node keeps only what it last read, and a received value is written into the file, never held
 // a reference without "#" names the whole file; numeric keys index arrays
-// a change to the key from anywhere (the board, another tool, a text editor) is output by the node; its own write is not echoed
+// a change to the key from anywhere (the board, another tool, a text editor) is output by the node
+// its own write is not echoed
 // rebinding (a new reference typed in) drops the old subscription first
 
 import { session } from "editor/session.js";
@@ -38,10 +40,14 @@ export function bind(ctx) {
   ctx.mem.off?.();
   ctx.mem.off = null;
   ctx.mem.set = null;
+
   const ref = parseRef(ctx.value);
   if (!ref) return;
+
   const file = session.file(ref.path);
+
   let json = null;
+
   ctx.mem.off = file.subscribe((text) => {
     try { json = text == null ? null : JSON.parse(text); } catch { ctx.flashError("not json", ref.path); return; }
     const v = getAt(json, ref.keys);

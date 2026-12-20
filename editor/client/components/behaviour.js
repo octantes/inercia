@@ -65,12 +65,16 @@ export function mount({ root, host, emit, signal }) {
   const name = (host.dataset.xName || "").replace(/[^\w-]/g, "");
   const path = "behaviours/" + name + ".json";
   const file = session.file(path);
-  // the patchbay holding this bar, looked up each time: loading a board may move the bar into a new patchbay without a remount
+
+  // the patchbay holding this bar, looked up each time:
+  //   loading a board may move the bar into a new patchbay without a remount
   const board = () => host.closest("scv-patchbay");
   const doc = host.ownerDocument;
+
   let types = null, engine = null, written = null, timer = 0, drawing = false, shown = -1, early = false;
-  const library = new Map();         // id -> behaviour file, every behaviour but this one
-  const glows = new Map();           // element -> timer
+
+  const library = new Map();                 // id -> behaviour file, every behaviour but this one
+  const glows = new Map();                   // element -> timer
   title.textContent = name + " · behaviour";
 
   // show what is wrong, file problems and board problems together
@@ -120,8 +124,10 @@ export function mount({ root, host, emit, signal }) {
     if (!pb) return;
 
     drawing = true;
+
     try {
       for (const el of pb.querySelectorAll(":scope > scv-logic")) el.remove();
+
       for (const attrs of boardNodes(data)) {
         const el = document.createElement("scv-logic");
         for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
@@ -141,6 +147,7 @@ export function mount({ root, host, emit, signal }) {
   doc.addEventListener("scv-menu", (e) => {
     if (e.target !== board()) return;
     const items = e.detail.items;
+
     for (let i = items.length - 1; i >= 0; i--) {
       const id = items[i].id ?? "";
       if (!(id.startsWith("node:bh-") || id === "mode" || id === "cycle" || id.startsWith("save:"))) items.splice(i, 1);
@@ -192,6 +199,7 @@ export function mount({ root, host, emit, signal }) {
 
     const pb = board();
     if (!pb) return;
+
     for (const entry of m.data) {
       // its own run, or any copy of it attached to a character ("<name>@<character>")
       if (entry.graph !== name && !String(entry.graph).startsWith(name + "@")) continue;
@@ -247,6 +255,7 @@ export function mount({ root, host, emit, signal }) {
     users.dataset.xBy = by.join(" ");
   };
   whoRuns();
+
   const offUsers = session.on("change", (c) => { if (/^(characters|levels)\//.test(c?.path ?? "")) whoRuns(); });
   signal.addEventListener("abort", offUsers);
 
@@ -257,13 +266,19 @@ export function mount({ root, host, emit, signal }) {
     title.replaceChildren(input);
     input.focus(); input.select();
     let done = false;
+
     // leave the field, renaming when the name changed
     const finish = async (keep) => {
       if (done) return;
+
       done = true;
+
       const to = input.value.trim();
+
       title.textContent = name + " · behaviour";
+
       if (keep || to === name) return;
+
       try {
         await session.flush();
         await applyRename("behaviours", name, to);

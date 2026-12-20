@@ -23,6 +23,7 @@ async function projectFiles() {
 // wire the component's shadow
 export function mount({ root, host, signal }) {
   const body = root.querySelector("[data-x-body]"), what = root.querySelector("[data-x-what]");
+
   let types = null, names = null, files = new Map(), current = null, shownText = null;
 
   // the board's single selected behaviour node, or null
@@ -39,10 +40,12 @@ export function mount({ root, host, signal }) {
   const optionsFor = (type, key, spec, values) => {
     if (spec.values) return spec.values;
     if (spec.names && names?.[spec.names]) return names[spec.names];
+
     if (type === "compare" && key === "to") {
       if (/^(trigger|name)$/.test(values.path ?? "")) return names?.trigger ?? [];
       if (values.path === "entity") return ["{self}", ...(names?.character ?? [])];
     }
+
     return [];
   };
 
@@ -59,27 +62,44 @@ export function mount({ root, host, signal }) {
   const draw = (node) => {
     current = node;
     shownText = node?.getAttribute("value") ?? "";
-    if (!node) { what.textContent = "select a node"; body.replaceChildren(el("div", { className: "doc", textContent: "click a node on the board to see its values and what its ports carry" })); return; }
+
+    if (!node) {
+      what.textContent = "select a node";
+      body.replaceChildren(el("div", { className: "doc", textContent: "click a node on the board to see its values and what its ports carry" }));
+      return;
+    }
+
     const type = node.dataset.type.slice(3), use = type.startsWith("use--");
     const desc = types?.[use ? "use" : type];
     what.textContent = (node.dataset.xNode ?? "new") + " · " + (use ? "uses " + type.slice(5) : type);
+
     if (!desc) { body.replaceChildren(el("div", { className: "doc", textContent: types ? "a node type the engine has not" : "loading the engine" })); return; }
-    const parts = [el("div", { className: "doc", textContent: use ? "runs " + type.slice(5) + " inside this one; its ports are that behaviour's input and output nodes" : desc.doc })];
+
+    const parts = [el("div",
+      { className: "doc", textContent: use ? "runs " + type.slice(5) + " inside this one; its ports are that behaviour's input and output nodes" : desc.doc })];
     const read = use ? { values: {} } : valuesOf(type, shownText, desc);
+
     if (read.problem) { const p = el("div", { textContent: read.problem }); p.dataset.xProblem = ""; parts.push(p); }
+
     const values = { ...read.values };
+
     for (const [key, spec] of use ? [] : Object.entries(desc.values ?? {})) {
       const id = "inspect-" + key;
       const options = optionsFor(type, key, spec, values);
       const now = values[key] ?? spec.default;
+
       let input;
+
       if (spec.kind === "boolean") input = el("input", { type: "checkbox", checked: now !== false });
       else if (spec.values) input = el("select", {}, ...spec.values.map((v) => el("option", { value: v, textContent: v, selected: v === now })));
       else {
-        input = el("input", { type: spec.kind === "number" ? "number" : "text", value: now == null ? "" : typeof now === "string" ? now : JSON.stringify(now), spellcheck: false });
+        input = el("input", { type: spec.kind === "number" ? "number" : "text", value: now == null ? "" : typeof now === "string" ? now : JSON.stringify(now),
+          spellcheck: false });
         if (options.length) { input.setAttribute("list", id); parts.push(el("datalist", { id }, ...options.map((o) => el("option", { value: o })))); }
       }
+
       input.dataset.xKey = key;
+
       // the field's value as the node takes it
       const valueOf = () => {
         if (spec.kind === "boolean") return input.checked;
@@ -87,6 +107,7 @@ export function mount({ root, host, signal }) {
         if (spec.kind === "any") { try { return JSON.parse(input.value); } catch { return input.value; } }
         return input.value;
       };
+
       input.addEventListener("change", () => {
         values[key] = valueOf();
         const text = textOf(type, values);
@@ -98,7 +119,9 @@ export function mount({ root, host, signal }) {
       input.addEventListener("pointerdown", (e) => e.stopPropagation());
       parts.push(el("label", {}, el("b", { textContent: key }), input, el("small", { textContent: spec.doc ?? "" })));
     }
+
     const ports = portsFor(node, type, desc);
+
     if (ports.length) {
       parts.push(el("h5", { textContent: "ports" }));
       parts.push(el("ul", {}, ...ports.map(([side, name, doc]) => {
@@ -108,6 +131,7 @@ export function mount({ root, host, signal }) {
         return li;
       })));
     }
+
     body.replaceChildren(...parts);
   };
 
@@ -120,10 +144,14 @@ export function mount({ root, host, signal }) {
   Promise.all([import("inercia"), projectFiles()]).then(([engine, f]) => {
     types = nodeTypes(engine);
     files = f;
+
     const manifests = Object.values(engine).map((v) => (typeof v === "function" ? v.manifest : null)).filter(Boolean);
     names = suggestions(files, manifests);
+
     draw(current);
+
     current = undefined;
+
     look();
   }, (e) => { what.textContent = "no engine: " + e.message; });
 

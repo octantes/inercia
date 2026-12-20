@@ -42,13 +42,15 @@ test("node types come from the engine, as data", () => {
   assert.deepEqual(types.light.inputs, ["on", "off", "toggle", "intensity"]);
   assert.equal(nodeTypes({}), null);
 });
+
 // the records a board's nodes give, read out of toBoard's markup the way the component reads the dom
 function recordsOf(markup) {
   return [...markup.matchAll(/<scv-logic ([^>]*)>/g)].map(([, a]) => {
     const get = (k) => (new RegExp(k + '="([^"]*)"').exec(a)?.[1] ?? "").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&amp;/g, "&");
     const tokens = (k) => get(k).split(/\s+/).filter(Boolean).map((t) => t.split("@"));
     const [, left, top] = /left: (-?[\d.]+)px; top: (-?[\d.]+)px/.exec(a);
-    return { node: get("data-x-node"), type: get("data-type"), value: get("value"), left: +left, top: +top, emits: tokens("data-scv-emits"), receives: tokens("data-scv-receives") };
+    return { node: get("data-x-node"), type: get("data-type"), value: get("value"), left: +left, top: +top, emits: tokens("data-scv-emits"),
+      receives: tokens("data-scv-receives") };
   });
 }
 
@@ -60,6 +62,7 @@ test("every node type's values read back from their text", async () => {
     ["counter", { step: 1, start: 5 }], ["gate", { open: false }], ["value", { value: { a: 1 } }], ["value", { value: "hi" }],
     ["on", { event: "trigger:enter" }], ["wait", { ticks: 30 }], ["chance", { p: 0.25 }], ["light", { light: "lamp-1" }],
   ];
+
   for (const [type, values] of cases) assert.deepEqual(valuesOf(type, textOf(type, values), types[type]).values, values, type);
 
   assert.ok(valuesOf("compare", "nope", types.compare).problem);
@@ -111,6 +114,7 @@ test("a new node gets the first free id, a portless token its first port, a fore
   assert.deepEqual(back.data.nodes.map((n) => n.id), ["on-1", "on-2", "gate-1"]);
   assert.equal(back.problems.length, 2);
 });
+
 // a behaviour used as a node: one input, one output, counting between
 const tally = {
   version: 1, kind: "behaviour",

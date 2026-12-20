@@ -28,9 +28,13 @@ test("only top-level blocks count: markup inside scripts and comments is text", 
 });
 
 test("an older board runs the current scripts; its theme and everything authored pass through", () => {
-  const old = file("2.0.0", "old", "<scv-patchbay extent=\"1 2\"><scv-item><b data-scv-id=\"x\">kept</b></scv-item><template data-scv-comp=\"c\"><script>'<script id=\"scv-runtime\">'</script></template></scv-patchbay>");
+  const old = file("2.0.0", "old",
+    "<scv-patchbay extent=\"1 2\"><scv-item><b data-scv-id=\"x\">kept</b></scv-item>"
+      + "<template data-scv-comp=\"c\"><script>'<script id=\"scv-runtime\">'</script></template></scv-patchbay>");
   const out = withRuntime(old, file("2.0.1", "new"));
+
   for (const k of ["runtime", "canvas", "studio"]) { assert.ok(out.includes(`"new-${k}"`)); assert.ok(!out.includes(`"old-${k}"`)); }
+
   assert.ok(out.includes("--scv-theme: 2.0.0; --mine: 1;"), "the board's theme stays");
   assert.ok(out.includes('<scv-patchbay extent="1 2"><scv-item><b data-scv-id="x">kept</b></scv-item>'), "the patchbay is untouched");
   assert.ok(out.includes("<!-- <script id=\"scv-canvas\">commented</script> -->"), "comments are untouched");

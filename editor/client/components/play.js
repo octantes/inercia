@@ -4,13 +4,19 @@
 
 // INVARIANTS
 // the game loads exactly what a player would: /game/ reading the project's files, never the editor's memory
-// a camera picked in the bar (or asked for by the cameras tool's "play from here") is passed as ?camera=<id>; the game starts there
+// a camera picked in the bar (or asked for by the cameras tool's "play from here") is passed
+//   as ?camera=<id>; the game starts there
 // a reload waits for queued writes to land, so the frame never shows an edit older than the board
-// while follow is checked, any saved project change except boards and the library, from anyone, or a server restart reloads the frame, at most once per 400 ms
-// a behaviour, character or rig file is the exception: it is posted to the running game ({ editor: "live", path, data }), resolved through its
-// extends chain, and the game applies it without a reload (a character's behaviours list included); a level file still reloads
-// an editor on the page tells play an unsaved state the same way (session "live" { path, data }), so a drag reaches the game before the file does
-// data-x-level, data-x-character and data-x-rig name the level, character and rig the game loads (?level=, ?character=, ?rig=); the generated pages set them
+// while follow is checked, any saved project change except boards and the library, from anyone,
+//   or a server restart reloads the frame, at most once per 400 ms
+// a behaviour, character or rig file is the exception:
+//   it is posted to the running game ({ editor: "live", path, data }), resolved through its
+// extends chain, and the game applies it without a reload (a character's behaviours list included)
+// a level file still reloads
+// an editor on the page tells play an unsaved state the same way (session "live" { path, data }),
+//   so a drag reaches the game before the file does
+// data-x-level, data-x-character and data-x-rig name the level, character and rig the game loads
+//   (?level=, ?character=, ?rig=); the generated pages set them
 // stopped means no frame at all: no gpu, no audio, nothing running
 // the frame emits "reloaded" out of the component each time it loads
 
@@ -24,12 +30,15 @@ export function mount({ root, host, emit, signal }) {
   const stage = $("stage"), note = $("note"), toggle = $("toggle"), reload = $("reload");
   const follow = root.querySelector('[data-scv-slot="follow"]'), pickCamera = root.querySelector('[data-scv-slot="camera"]');
   const chosen = pickCamera.value;
+
   let frame = null, timer = 0, loads = 0;
 
   // load (or reload) the game
   const start = async () => {
     await session.flush();
+
     const info = await session.ready;
+
     if (!frame) {
       frame = document.createElement("iframe");
       frame.allow = "fullscreen; pointer-lock; gamepad; autoplay";
@@ -37,9 +46,12 @@ export function mount({ root, host, emit, signal }) {
       stage.replaceChildren(frame);
       toggle.textContent = "stop";
     }
-    const as = [["level", host.dataset.xLevel], ["character", host.dataset.xCharacter], ["rig", host.dataset.xRig]].filter(([, v]) => v).map(([k, v]) => "&" + k + "=" + encodeURIComponent(v)).join("");
+
+    const as = [["level", host.dataset.xLevel], ["character", host.dataset.xCharacter], ["rig", host.dataset.xRig]].filter(([, v]) => v).map(([k, v]) => "&" + k
+      + "=" + encodeURIComponent(v)).join("");
     frame.src = info.game + "?editor=" + Date.now() + as + (pickCamera.value ? "&camera=" + encodeURIComponent(pickCamera.value) : "");
   };
+
   // remove the game
   const stop = () => {
     frame?.remove();
@@ -48,6 +60,7 @@ export function mount({ root, host, emit, signal }) {
     note.textContent = "stopped";
     toggle.textContent = "play";
   };
+
   // a project change while following
   const changed = (c) => {
     if (!frame || !follow.checked || c.path.startsWith("boards/") || c.path === "boards.json" || c.path === "library.json") return;
@@ -63,33 +76,42 @@ export function mount({ root, host, emit, signal }) {
     const data = kind ? (await resolve(kind, file.slice(0, -5), (p) => session.file(p).text())).data : await session.file(path).json(null);
     if (data) post(path, data);
   };
+
   // one live message to the game
   const post = (path, data) => { try { frame?.contentWindow?.postMessage({ editor: "live", path, data }, "/"); } catch (e) { console.warn("[inercia] play", e); } };
+
   // an editor's state before it is saved
   const offLive = session.on("live", (m) => { if (m?.path && m.data) post(m.path, m.data); });
   signal.addEventListener("abort", offLive);
+
   // the camera list follows the level's cameras file
   const fillCameras = (text) => {
     let ids = [];
     try { ids = (JSON.parse(text ?? "{}").cameras ?? []).map((c) => c.id).filter((id) => id && id !== "player"); } catch {}
     const keep = pickCamera.value || chosen;
-    pickCamera.replaceChildren(Object.assign(document.createElement("option"), { value: "", textContent: "player" }), ...ids.map((id) => Object.assign(document.createElement("option"), { value: id, textContent: id })));
+    pickCamera.replaceChildren(Object.assign(document.createElement("option"), { value: "", textContent: "player" }),
+      ...ids.map((id) => Object.assign(document.createElement("option"), { value: id, textContent: id })));
     pickCamera.value = ids.includes(keep) ? keep : "";
   };
   const level = /^[\w-]+$/.test(host.dataset.xLevel ?? "") ? host.dataset.xLevel : "main";
   const offCameras = session.file("levels/" + level + ".cameras.json").subscribe(fillCameras);
+
   pickCamera.addEventListener("pointerdown", (e) => e.stopPropagation(), { signal });
   pickCamera.addEventListener("change", () => frame && start(), { signal });
+
   // another tool asks to play from a camera
   const offLook = session.on("look", ({ camera }) => {
-    if (![...pickCamera.options].some((o) => o.value === camera)) pickCamera.append(Object.assign(document.createElement("option"), { value: camera, textContent: camera }));
+    if (![...pickCamera.options].some((o) => o.value === camera)) pickCamera.append(Object.assign(document.createElement("option"),
+      { value: camera, textContent: camera }));
     pickCamera.value = camera === "player" ? "" : camera;
     start();
   });
   signal.addEventListener("abort", () => { offCameras(); offLook(); });
   toggle.addEventListener("click", () => (frame ? stop() : start()), { signal });
   reload.addEventListener("click", () => start(), { signal });
-  // the page's own saves count even when the stream is down (a write flushed before it reconnects), and a restarted server may hold anything
+
+  // the page's own saves count even when the stream is down (a write flushed before it reconnects),
+  //   and a restarted server may hold anything
   const offs = [session.on("change", changed), session.on("saved", changed), session.on("hello", (h) => h.restarted && changed({ path: "" }))];
   signal.addEventListener("abort", () => { offs.forEach((off) => off()); clearTimeout(timer); stop(); });
 }

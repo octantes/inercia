@@ -5,13 +5,22 @@
   .box { background: #100F0F; border: 1px solid var(--border); border-radius: var(--corner-high, 8px); overflow: hidden; width: 640px; }
   .bar { display: flex; gap: 6px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--border); background: var(--background-sunk); }
   .bar span { flex: 1; color: var(--text-dim); }
-  select { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); font: inherit; padding: 2px 4px; }
-  button { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 3px 8px; font: inherit; cursor: pointer; }
+  select { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); font: inherit;
+    padding: 2px 4px; }
+  button { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 3px 8px;
+    font: inherit; cursor: pointer; }
   .stage { height: 360px; display: grid; place-items: center; color: var(--text-faint); }
   iframe { border: 0; width: 100%; height: 100%; display: block; }
 </style>
 <div class="box">
-  <div class="bar"><b>play</b><span data-x-note>stopped</span><select data-scv-slot="camera" title="start from this camera"><option value="">player</option></select><label><input type="checkbox" data-scv-slot="follow" checked> follow</label><button data-x-toggle>play</button><button data-x-reload>reload</button></div>
+  <div class="bar">
+    <b>play</b>
+    <span data-x-note>stopped</span>
+    <select data-scv-slot="camera" title="start from this camera"><option value="">player</option></select>
+    <label><input type="checkbox" data-scv-slot="follow" checked> follow</label>
+    <button data-x-toggle>play</button>
+    <button data-x-reload>reload</button>
+  </div>
   <div class="stage" data-x-stage>press play</div>
 </div>
 <script>

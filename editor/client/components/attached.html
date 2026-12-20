@@ -10,14 +10,18 @@
   li:hover { background: var(--background-raised); }
   li b { flex: 1; font-weight: normal; cursor: pointer; }
   li[data-x-missing] b { color: var(--output); }
-  button, select { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 2px 6px; font: inherit; cursor: pointer; }
+  button, select { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 2px 6px;
+    font: inherit; cursor: pointer; }
   .foot { display: flex; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--border); }
   .foot select { flex: 1; min-width: 0; }
 </style>
 <div class="box">
   <div class="bar"><b>behaviours</b><span data-x-note></span></div>
   <ul data-x-list></ul>
-  <div class="foot"><button data-x-new title="make a new behaviour for this; click its name to open it">new</button><select data-x-attach title="attach a behaviour that already exists"><option value="">attach…</option></select></div>
+  <div class="foot">
+    <button data-x-new title="make a new behaviour for this; click its name to open it">new</button>
+    <select data-x-attach title="attach a behaviour that already exists"><option value="">attach…</option></select>
+  </div>
 </div>
 <script>
 import('editor/components/attached.js').then((m) => m.mount({ root, host, emit, signal }), (e) => console.warn('[inercia] attached', e));

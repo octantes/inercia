@@ -1,9 +1,11 @@
-// CONTRACT: mount({ root, host, emit, signal }) -> void; WORLD -> the default world; worldOf(json) -> world; sunDirection(sun) -> [x, y, z]
+// CONTRACT: mount({ root, host, emit, signal }) -> void; WORLD -> the default world; worldOf(json) -> world;
+//   sunDirection(sun) -> [x, y, z]
 // world is the inercia-world component's logic: the light every level shares, kept in the project's world.json
 // owns the world defaults, the form binding and the sun direction from azimuth and elevation
 
 // INVARIANTS
-// world.json is { version: 1, sun: { azimuth, elevation, intensity, color, shadows }, ambient: { intensity, color }, background }
+// world.json is { version: 1, sun: { azimuth, elevation, intensity, color, shadows }, ambient: {
+//   intensity, color }, background }
 // azimuth is in degrees from -z (north on the plan) turning toward +x; elevation is degrees above the horizon
 // a slider shows its value while dragged and writes the file once, when released
 // a change from anywhere else refills the form
@@ -31,6 +33,7 @@ export function sunDirection({ azimuth, elevation }) {
 
 // read a dotted path
 const getAt = (o, path) => path.split(".").reduce((v, k) => v?.[k], o);
+
 // write a dotted path in place
 const setAt = (o, path, value) => { const keys = path.split("."), last = keys.pop(); keys.reduce((v, k) => v[k], o)[last] = value; };
 
@@ -38,6 +41,7 @@ const setAt = (o, path, value) => { const keys = path.split("."), last = keys.po
 export function mount({ root, host, emit, signal }) {
   const file = session.file("world.json");
   const inputs = [...root.querySelectorAll("[data-x-k]")];
+
   let world = worldOf(null), written = null;
 
   // put the world into the form
@@ -49,6 +53,7 @@ export function mount({ root, host, emit, signal }) {
       if (out) out.textContent = String(v);
     }
   };
+
   // write the form's world
   const save = () => {
     written = JSON.stringify(world, null, 2) + "\n";
@@ -58,6 +63,7 @@ export function mount({ root, host, emit, signal }) {
 
   for (const input of inputs) {
     const k = input.dataset.xK;
+
     input.addEventListener("keydown", (e) => e.stopPropagation(), { signal });
     input.addEventListener("pointerdown", (e) => e.stopPropagation(), { signal });
     input.addEventListener("input", () => {
@@ -69,6 +75,7 @@ export function mount({ root, host, emit, signal }) {
       save();
     }, { signal });
   }
+
   const off = file.subscribe((text) => {
     if (text === written) return;
     try { world = worldOf(text == null ? null : JSON.parse(text)); } catch { root.querySelector("[data-x-note]").textContent = "world.json is not json"; return; }

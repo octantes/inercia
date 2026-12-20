@@ -19,13 +19,17 @@ export function mount({ root, host, signal }) {
   const $ = (k) => root.querySelector(`[data-x-${k}]`);
   const path = /^assets\/[a-z]+\/[\w./-]+$/.test(host.dataset.xPath ?? "") ? host.dataset.xPath : null;
   if (!path) { $("note").textContent = "no asset"; return; }
+
   const section = path.split("/")[1], ext = path.split(".").pop().toLowerCase();
   const prov = session.file(provenanceOf(path));
+
   let data = null;
+
   $("title").textContent = path.slice(8 + section.length) + " · " + section;
 
   // what the asset looks or sounds like
   const view = $("view"), url = "/api/file?path=" + encodeURIComponent(path) + "&t=" + Date.now();
+
   if (section === "images") {
     const img = Object.assign(document.createElement("img"), { src: url, alt: "" });
     img.addEventListener("load", () => {
@@ -41,15 +45,20 @@ export function mount({ root, host, signal }) {
     view.replaceChildren(audio);
   } else {
     view.replaceChildren(Object.assign(document.createElement("span"), { textContent: "." + ext + " file" }));
-    fetch("/api/files", { cache: "no-store" }).then((r) => r.json()).then((l) => { const f = l.files.find((x) => (x.path ?? x) === path); $("note").textContent = f ? f.size + " bytes" : ""; });
+    fetch("/api/files", { cache: "no-store" }).then((r) => r.json()).then((l) => {
+      const f = l.files.find((x) => (x.path ?? x) === path);
+      $("note").textContent = f ? f.size + " bytes" : "";
+    });
   }
 
   const fields = [...root.querySelectorAll("[data-x-field]")];
+
   // the fields as the provenance holds it
   const paint = () => {
     for (const f of fields) {
       const k = f.dataset.xField, v = data?.[k];
-      f.value = v == null ? (k === "source" ? "imported" : "") : k === "settings" && typeof v !== "string" ? JSON.stringify(v, null, 1) : Array.isArray(v) ? v.join(", ") : String(v);
+      f.value = v == null ? (k === "source" ? "imported" : "") : k === "settings" && typeof v !== "string" ? JSON.stringify(v, null, 1) : Array.isArray(v)
+        ? v.join(", ") : String(v);
     }
     for (const g of root.querySelectorAll("[data-x-gen]")) g.hidden = (data?.source ?? "imported") !== "generated";
   };
@@ -61,10 +70,14 @@ export function mount({ root, host, signal }) {
     f.addEventListener("pointerdown", (e) => e.stopPropagation(), { signal });
     f.addEventListener("change", async () => {
       const k = f.dataset.xField;
+
       let v = f.value.trim();
+
       if (k === "models") v = v ? v.split(",").map((m) => m.trim()).filter(Boolean) : [];
       if (k === "settings") { try { v = v ? JSON.parse(v) : null; } catch {} }
+
       data = { version: 1, kind: "provenance", ...data, [k]: v === "" ? null : v };
+
       paint();
       await prov.write(data);
       await session.flush();
@@ -80,13 +93,19 @@ export function mount({ root, host, signal }) {
   $("delete").addEventListener("click", async () => {
     const users = await assetUsers(path);
     if (!confirm(`delete ${path}${users.length ? ` - ${users.length} file(s) name it and will point at nothing` : ""}?`)) return;
+
     try {
       await session.flush();
+
       const p = await readFile(provenanceOf(path));
+
       if (p) await writeFile(provenanceOf(path), null, p.version);
+
       const a = await fetch("/api/file?path=" + encodeURIComponent(path), { cache: "no-store" });
       await writeFile(path, null, a.headers.get("x-editor-version"));
+
       const hash = "#studio/" + section;
+
       if (parent !== window) parent.location.hash = hash; else location.hash = hash;
     } catch (e) { $("note").textContent = "not deleted: " + e.message; }
   }, { signal });

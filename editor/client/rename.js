@@ -1,6 +1,9 @@
-// CONTRACT: renames(folder, from, to, files) -> [{ path, data }]; freeName(base, taken) -> string; validName(name) -> boolean
-// CONTRACT: moveAsset(from, to) -> Promise<void>; assetUsers(path) -> Promise<[path]>; writeBytes(path, bytes, base?) -> Promise<void>
-// CONTRACT: applyRename(folder, from, to) -> Promise<void>; readFile(path) -> Promise<{ data, version } | null>; writeFile(path, data, base?) -> Promise<void>
+// CONTRACT: renames(folder, from, to, files) -> [{ path, data }]; freeName(base, taken) -> string;
+//   validName(name) -> boolean
+// CONTRACT: moveAsset(from, to) -> Promise<void>; assetUsers(path) -> Promise<[path]>;
+//   writeBytes(path, bytes, base?) -> Promise<void>
+// CONTRACT: applyRename(folder, from, to) -> Promise<void>; readFile(path) -> Promise<{ data, version } | null>;
+//   writeFile(path, data, base?) -> Promise<void>
 // rename is what renaming an instance changes in the rest of the project: every file that names it by name
 // owns the list of places a name is referenced (renames, pure) and applying a rename through the server's file api
 
@@ -24,6 +27,7 @@ export function validName(name) {
 // the first "<base>-<n>" not taken -> string
 export function freeName(base, taken) {
   const used = new Set(taken);
+
   let n = 1;
   while (used.has(`${base}-${n}`)) n++;
   return `${base}-${n}`;
@@ -39,10 +43,12 @@ export function renames(folder, from, to, files) {
   for (const [path, data] of files) {
     if (!data || typeof data !== "object" || Array.isArray(data)) continue;
     const next = structuredClone(data);
+
     let changed = false;
 
     // set one key when it names the old name
     const fix = (obj, key) => { if (obj?.[key] === from) { obj[key] = to; changed = true; } };
+
     // swap the old name inside one list
     const fixList = (obj, key) => { const l = swapIn(obj?.[key], from, to); if (l) { obj[key] = l; changed = true; } };
 
@@ -83,22 +89,30 @@ export async function writeFile(path, data, base) {
 // rename folder/from to folder/to: the new file, every file naming it rewritten, then the old one gone
 export async function applyRename(folder, from, to) {
   if (!validName(to)) throw new Error(`"${to}" is not a name: lowercase letters, digits, - and _`);
+
   const list = await fetch("/api/files", { cache: "no-store" }).then((r) => r.json());
   const paths = list.files.map((f) => f.path ?? f).filter((p) => p.endsWith(".json") && !p.startsWith("boards") && p !== "library.json");
   if (paths.includes(folder + "/" + to + ".json")) throw new Error(to + " exists already");
+
   const read = new Map(await Promise.all(paths.map(async (p) => [p, await readFile(p)])));
   const own = read.get(folder + "/" + from + ".json");
   if (!own?.data) throw new Error(from + " does not exist");
+
   await writeFile(folder + "/" + to + ".json", own.data);
+
   const files = new Map([...read].filter(([p, f]) => f?.data && p !== folder + "/" + from + ".json").map(([p, f]) => [p, f.data]));
+
   for (const { path, data } of renames(folder, from, to, files)) await writeFile(path, data, read.get(path).version);
+
   // a character's own rig, named after it, follows it: the rig it names, under its old name, used by no other character
   const rig = folder === "characters" && own.data.rig === from ? from : null;
   const shared = rig && [...files].some(([p, d]) => /^characters\//.test(p) && d?.rig === rig);
+
   if (rig && !shared && read.get("rigs/" + rig + ".json")?.data && !read.has("rigs/" + to + ".json")) {
     await writeFile(folder + "/" + from + ".json", null, own.version);
     return applyRename("rigs", rig, to);
   }
+
   // a level's files beside it move with it
   if (folder === "levels") {
     for (const [p, f] of read) {
@@ -108,6 +122,7 @@ export async function applyRename(folder, from, to) {
       await writeFile(p, null, f.version);
     }
   }
+
   await writeFile(folder + "/" + from + ".json", null, own.version);
 }
 
@@ -128,16 +143,24 @@ async function projectJson() {
 export async function moveAsset(from, to) {
   const { isAsset, provenanceOf, moveRefs } = await import("./assets.js");
   if (!isAsset(to)) throw new Error(`"${to}" is not an asset path`);
+
   const { all, read } = await projectJson();
   if (all.includes(to)) throw new Error(to + " exists already");
+
   const res = await fetch("/api/file?path=" + encodeURIComponent(from), { cache: "no-store" });
   if (!res.ok) throw new Error(from + " does not exist");
+
   const version = res.headers.get("x-editor-version"), bytes = await res.arrayBuffer();
   await writeBytes(to, bytes);
+
   const prov = read.get(provenanceOf(from));
+
   if (prov?.data) { await writeFile(provenanceOf(to), prov.data); await writeFile(provenanceOf(from), null, prov.version); }
+
   const files = new Map([...read].filter(([, f]) => f?.data).map(([p, f]) => [p, f.data]));
+
   for (const { path, data } of moveRefs(from, to, files)) await writeFile(path, data, read.get(path).version);
+
   await writeFile(from, null, version);
 }
 

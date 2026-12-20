@@ -1,20 +1,26 @@
 // CONTRACT: mount({ root, host, emit, signal }, kind) -> void
-// CONTRACT: KINDS -> { lights, cameras, props, triggers }: each { file, key, prefix, defaults(at), fields, aims, draw, footprint? }
+// CONTRACT: KINDS -> { lights, cameras, props, triggers }: each { file, key, prefix, defaults(at), fields,
+//   aims, draw, footprint? }
 // CONTRACT: facing(yawDegrees) -> [dx, dz] on the plan
-// place is the logic behind every placement tool (lights, cameras, props, triggers): things with a position in a level, edited on the plan
+// place is the logic behind every placement tool (lights, cameras, props, triggers):
+//   things with a position in a level, edited on the plan
 // owns the kind table, picking, adding, moving, aiming, the generated inspector and the tool's own undo
 
 // INVARIANTS
 // characters places characters in a level (levels/<level>.characters.json: { id, character, position, yaw }); the id is
 // the placed one's own name, what its character's behaviours read as {self}; the character is picked from the project
 // data-x-level on the element (a level board) picks levels/<level>.<kind>.json over the slot's value
-// one file per kind beside the level (levels/main.lights.json ...): { version: 1, <key>: [{ id, ... }] }; the file is the truth and is written whole after each finished gesture
-// ids are stable and unique within the file; a new thing takes the first free <prefix>-<n>, a rename to a taken id is refused
+// one file per kind beside the level (levels/main.lights.json ...): { version: 1, <key>: [{ id, ... }] }
+// the file is the truth and is written whole after each finished gesture
+// ids are stable and unique within the file
+// a new thing takes the first free <prefix>-<n>, a rename to a taken id is refused
 // yaw is in degrees, 0 faces -z (the engine camera's forward), positive turns left; on the plan -z is up
 // colours are stored as "#rrggbb" so the files read and diff well by hand
 // the rooms of the matching level file are drawn underneath and never edited here
-// a change to the file from anywhere else replaces what is shown unless a drag is under way; the tool's own writes are recognised by their text
-// double-click on empty floor adds, drag moves (snapped to 0.25 m), dragging the aim handle turns (15 degree steps, shift for free), delete removes
+// a change to the file from anywhere else replaces what is shown unless a drag is under way
+// the tool's own writes are recognised by their text
+// double-click on empty floor adds, drag moves (snapped to 0.25 m), dragging the aim handle turns
+//   (15 degree steps, shift for free), delete removes
 // selecting emits the thing out of the component; the cameras tool also broadcasts "look" on the session for the play tool
 
 import { session } from "editor/session.js";
@@ -32,6 +38,7 @@ let projectCharacters = [];
 export const KINDS = {
   lights: {
     file: "levels/main.lights.json", key: "lights", prefix: "light", aims: (e) => e.type === "spot",
+
     // a new light at a plan point
     defaults: ([x, z]) => ({ type: "point", position: [x, 2.6, z], color: "#ffe2b8", intensity: 3, range: 6, yaw: 0, pitch: -70, angle: 35 }),
     fields: [
@@ -44,15 +51,18 @@ export const KINDS = {
       field("pitch", "pitch", "number", { step: 5, min: -90, max: 90, when: (e) => e.type === "spot" }),
       field("angle", "cone", "number", { step: 5, min: 1, max: 89, when: (e) => e.type === "spot" }),
     ],
+
     // a light: its reach as a dashed ring, a spot's cone as a wedge
     draw(p, e, c, sel) {
       const [x, y] = p.toPx([e.position[0], e.position[2]]), ctx = p.ctx, r = e.range * p.view.scale;
       ctx.strokeStyle = hex(e.color) + "66"; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
       ctx.beginPath();
+
       if (e.type === "spot") {
         const [dx, dz] = facing(e.yaw), a = Math.atan2(dz, dx), half = (e.angle * Math.PI) / 180;
         ctx.moveTo(x, y); ctx.arc(x, y, r * Math.max(0.2, Math.cos((e.pitch * Math.PI) / 180)), a - half, a + half); ctx.closePath();
       } else ctx.arc(x, y, r, 0, Math.PI * 2);
+
       ctx.stroke(); ctx.setLineDash([]);
       ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2);
       ctx.fillStyle = hex(e.color); ctx.fill();
@@ -61,6 +71,7 @@ export const KINDS = {
   },
   cameras: {
     file: "levels/main.cameras.json", key: "cameras", prefix: "camera", aims: () => true,
+
     // a new camera at a plan point
     defaults: ([x, z]) => ({ position: [x, 1.62, z], yaw: 0, pitch: 0, fov: 60 }),
     fields: [
@@ -69,6 +80,7 @@ export const KINDS = {
       field("pitch", "pitch", "number", { step: 5, min: -89, max: 89 }),
       field("fov", "fov", "number", { step: 5, min: 10, max: 120 }),
     ],
+
     // a camera: its field of view as a wedge; the player start is drawn in the output colour
     draw(p, e, c, sel) {
       const [x, y] = p.toPx([e.position[0], e.position[2]]), ctx = p.ctx;
@@ -81,6 +93,7 @@ export const KINDS = {
   },
   props: {
     file: "levels/main.props.json", key: "props", prefix: "prop", aims: () => true, footprint: true,
+
     // a new prop at a plan point
     defaults: ([x, z]) => ({ shape: "box", position: [x, 0, z], size: [1, 1, 1], yaw: 0, color: "#8a7f72", roughness: 0.8, collide: true }),
     fields: [
@@ -93,9 +106,11 @@ export const KINDS = {
       field("roughness", "rough", "number", { step: 0.1, min: 0, max: 1 }),
       field("collide", "solid", "check"),
     ],
+
     // a prop: its footprint, turned by its yaw
     draw(p, e, c, sel) {
-      const ctx = p.ctx, [x, y] = p.toPx([e.position[0], e.position[2]]), s = Math.max(p.view.scale, 8 / Math.max(0.05, Math.min(e.size[0], e.size[2]))); // never under 8 px a side
+      // never under 8 px a side
+      const ctx = p.ctx, [x, y] = p.toPx([e.position[0], e.position[2]]), s = Math.max(p.view.scale, 8 / Math.max(0.05, Math.min(e.size[0], e.size[2])));
       ctx.save(); ctx.translate(x, y); ctx.rotate((-e.yaw * Math.PI) / 180);
       ctx.fillStyle = hex(e.color) + "cc"; ctx.fillRect((-e.size[0] / 2) * s, (-e.size[2] / 2) * s, e.size[0] * s, e.size[2] * s);
       ctx.lineWidth = sel ? 3 : 1; ctx.strokeStyle = sel ? c.input : "rgba(0,0,0,0.6)";
@@ -105,12 +120,14 @@ export const KINDS = {
   },
   characters: {
     file: "levels/main.characters.json", key: "characters", prefix: "placed", aims: () => true,
+
     // a character placed at a plan point, standing on the floor
     defaults: ([x, z]) => ({ character: projectCharacters.find((n) => n !== "player") ?? projectCharacters[0] ?? "player", position: [x, 0, z], yaw: 0 }),
     fields: [
       field("character", "character", "select", { options: (now) => [...new Set([...projectCharacters, now].filter(Boolean))] }),
       field("yaw", "yaw", "number", { step: 15 }),
     ],
+
     // a placed character: its body as a disc, where it faces, and its id (what its behaviours call {self})
     draw(p, e, c, sel) {
       const [x, y] = p.toPx([e.position[0], e.position[2]]), ctx = p.ctx, [dx, dz] = facing(e.yaw ?? 0);
@@ -124,6 +141,7 @@ export const KINDS = {
   },
   triggers: {
     file: "levels/main.triggers.json", key: "triggers", prefix: "trigger", aims: () => false, footprint: true,
+
     // a new trigger at a plan point: a box from the floor to above head height, its position at the centre
     defaults: ([x, z]) => ({ position: [x, 1, z], size: [1.5, 2, 1.5] }),
     fields: [
@@ -132,6 +150,7 @@ export const KINDS = {
       field("size.2", "depth", "number", { step: 0.25, min: 0.25 }),
       field("position.1", "centre", "number", { step: 0.25 }),
     ],
+
     // a trigger: its footprint as a zone, never turned, since the engine tests it as an axis-aligned box
     draw(p, e, c, sel) {
       const ctx = p.ctx, [x, y] = p.toPx([e.position[0], e.position[2]]), s = p.view.scale;
@@ -146,18 +165,22 @@ export const KINDS = {
 
 // read a dotted path
 const getAt = (o, path) => path.split(".").reduce((v, k) => v?.[k], o);
+
 // write a dotted path in place
 const setAt = (o, path, value) => { const keys = path.split("."), last = keys.pop(); keys.reduce((v, k) => v[k], o)[last] = value; };
 
 // wire a placement tool's shadow for one kind
 export function mount({ root, host, emit, signal }, kindName) {
   const kind = KINDS[kindName];
+
   // one of the shadow's marked parts
   const $ = (k) => root.querySelector(`[data-x-${k}]`);
   const canvas = $("plan"), foot = $("foot"), inspector = $("inspector"), fileInput = root.querySelector('[data-scv-slot="file"]');
+
   // a level board names its level on the element: this kind's file beside it
   if (/^[\w-]+$/.test(host.dataset.xLevel ?? "")) fileInput.value = kind.file.replace("levels/main.", "levels/" + host.dataset.xLevel + ".");
   const plan = createPlan(canvas, host);
+
   // the characters kind picks from the project's characters
   if (kindName === "characters") {
     fetch("/api/files", { cache: "no-store" }).then((r) => r.json()).then((res) => {
@@ -165,19 +188,23 @@ export function mount({ root, host, emit, signal }, kindName) {
       inspect();
     }).catch(() => {});
   }
+
   let items = [], rooms = [], file = null, roomsFile = null, offs = [], written = null, framed = false;
   let selected = -1, drag = null, undo = [], redo = [];
 
   // the level file this kind's file sits beside
   const roomsPathOf = (path) => path.replace(/\.[a-z]+\.json$/, ".json");
+
   // a fresh id
   const freshId = () => { const used = new Set(items.map((e) => e.id)); for (let n = 1; ; n++) if (!used.has(kind.prefix + "-" + n)) return kind.prefix + "-" + n; };
+
   // the file's json
   const docOf = (list) => ({ version: 1, [kind.key]: list });
 
   // write the list, keeping undo
   const commit = (next, { record = true } = {}) => {
     if (record) { undo.push(JSON.stringify(items)); if (undo.length > 100) undo.shift(); redo = []; }
+
     items = next;
     written = JSON.stringify(docOf(items), null, 2) + "\n";
     file?.write(docOf(items));
@@ -185,35 +212,46 @@ export function mount({ root, host, emit, signal }, kindName) {
     paint();
     inspect();
   };
+
   // a deep copy of the list
   const copy = () => JSON.parse(JSON.stringify(items));
 
   // the aim handle's plan point for a thing that aims
   const handleOf = (e) => { const [dx, dz] = facing(e.yaw ?? 0), d = 34 / plan.view.scale; return [e.position[0] + dx * d, e.position[2] + dz * d]; };
+
   // what lies under a plan point: the selected thing's aim handle, then the nearest thing
   const pick = (p) => {
     const sel = items[selected];
     if (sel && kind.aims(sel) && plan.pxDist(handleOf(sel), p) < 8) return { kind: "aim", index: selected };
+
     let best = -1, bestD = Infinity;
+
     items.forEach((e, i) => {
       const at = [e.position[0], e.position[2]];
+
       let d = plan.pxDist(at, p);
+
       if (kind.footprint) {
         const [fx, fz] = facing(e.yaw ?? 0), rx = -fz, rz = fx, ox = p[0] - at[0], oz = p[1] - at[1];
         const along = Math.abs(ox * rx + oz * rz) <= e.size[0] / 2, across = Math.abs(ox * fx + oz * fz) <= e.size[2] / 2;
         if (along && across) d = 0;
       }
+
       if (d < 12 && d < bestD) { best = i; bestD = d; }
     });
+
     return best >= 0 ? { kind: "thing", index: best } : null;
   };
 
   // draw everything
   const paint = () => {
     const c = plan.colors();
+
     plan.clear(); plan.grid(); plan.rooms(rooms);
     items.forEach((e, i) => { if (i !== selected) kind.draw(plan, e, c, false); });
+
     const sel = items[selected];
+
     if (sel) {
       kind.draw(plan, sel, c, true);
       if (kind.aims(sel)) {
@@ -222,9 +260,13 @@ export function mount({ root, host, emit, signal }, kindName) {
         plan.ctx.beginPath(); plan.ctx.arc(hx, hy, 4.5, 0, Math.PI * 2); plan.ctx.fillStyle = c.input; plan.ctx.fill();
       }
     }
+
     plan.ctx.font = c.font; plan.ctx.textAlign = "center"; plan.ctx.fillStyle = "rgba(170,171,172,0.75)";
+
     for (const e of items) { const [x, y] = plan.toPx([e.position[0], e.position[2]]); plan.ctx.fillText(e.id, x, y - 12); }
-    foot.textContent = !file ? "no file" : `${items.length} ${kind.key} in ${file.path} - double-click to add, drag to move${kind.footprint ? "" : ", drag the handle to aim"}`;
+
+    foot.textContent = !file ? "no file"
+      : `${items.length} ${kind.key} in ${file.path} - double-click to add, drag to move${kind.footprint ? "" : ", drag the handle to aim"}`;
   };
 
   // build the inspector for the selected thing
@@ -232,6 +274,7 @@ export function mount({ root, host, emit, signal }, kindName) {
     const e = items[selected];
     if (!e) { inspector.replaceChildren(Object.assign(document.createElement("span"), { className: "dim", textContent: "nothing selected" })); return; }
     const rows = [];
+
     // one labelled control
     const row = (label, input) => { const l = document.createElement("label"); l.append(label, input); rows.push(l); return input; };
     const id = row("id", Object.assign(document.createElement("input"), { type: "text", value: e.id }));
@@ -240,16 +283,24 @@ export function mount({ root, host, emit, signal }, kindName) {
       if (!v || items.some((o, i) => i !== selected && o.id === v)) { id.value = e.id; foot.textContent = "that id is taken"; return; }
       const next = copy(); next[selected].id = v; commit(next);
     });
+
     for (const f of kind.fields) {
       if (f.when && !f.when(e)) continue;
+
       const value = getAt(e, f.path);
+
       let input;
+
       if (f.type === "select") {
         input = document.createElement("select");
-        for (const o of typeof f.options === "function" ? f.options(value) : f.options) input.append(Object.assign(document.createElement("option"), { value: o, textContent: o, selected: o === value }));
+        for (const o of typeof f.options === "function" ? f.options(value)
+          : f.options) input.append(Object.assign(document.createElement("option"), { value: o, textContent: o, selected: o === value }));
       } else if (f.type === "check") input = Object.assign(document.createElement("input"), { type: "checkbox", checked: !!value });
       else if (f.type === "color") input = Object.assign(document.createElement("input"), { type: "color", value: hex(value) });
-      else input = Object.assign(document.createElement("input"), { type: "number", value: String(Math.round(value * 1000) / 1000), step: f.step ?? 0.1, ...(f.min != null && { min: f.min }), ...(f.max != null && { max: f.max }) });
+      else input = Object.assign(document.createElement("input"),
+        { type: "number", value: String(Math.round(value * 1000) / 1000), step: f.step ?? 0.1, ...(f.min != null && { min: f.min }),
+        ...(f.max != null && { max: f.max }) });
+
       row(f.label, input);
       input.addEventListener("change", () => {
         let v = f.type === "check" ? input.checked : f.type === "number" ? Number(input.value) : input.value;
@@ -257,15 +308,19 @@ export function mount({ root, host, emit, signal }, kindName) {
         const next = copy(); setAt(next[selected], f.path, v); commit(next);
       });
     }
+
     if (kindName === "cameras") {
       const look = Object.assign(document.createElement("button"), { textContent: "play from here" });
       look.addEventListener("click", () => { session.broadcast("look", { camera: e.id }); emit({ camera: e.id }); });
       rows.push(look);
     }
+
     const del = Object.assign(document.createElement("button"), { textContent: "delete" });
     del.addEventListener("click", remove);
     rows.push(del);
+
     for (const r of rows) r.addEventListener("keydown", (ev) => ev.stopPropagation());
+
     inspector.replaceChildren(...rows);
   };
 
@@ -274,6 +329,7 @@ export function mount({ root, host, emit, signal }, kindName) {
     if (selected < 0) return;
     const next = copy(); next.splice(selected, 1); selected = -1; commit(next);
   }
+
   // select a thing and tell the board
   const select = (i) => {
     selected = i;
@@ -289,11 +345,13 @@ export function mount({ root, host, emit, signal }, kindName) {
     file = session.file(path);
     roomsFile = session.file(roomsPathOf(path));
     framed = false; undo = []; redo = []; selected = -1;
+
     // frame the view once both files have spoken
     const frameOnce = () => {
       const pts = [...rooms.flatMap((r) => r.points ?? []), ...items.map((e) => [e.position[0], e.position[2]])];
       if (!framed && pts.length) { plan.frame(pts); framed = true; }
     };
+
     offs = [
       file.subscribe((text) => {
         if (drag || text === written) return;
@@ -312,20 +370,26 @@ export function mount({ root, host, emit, signal }, kindName) {
 
   canvas.addEventListener("pointerdown", (e) => {
     if (e.ctrlKey || e.metaKey) return; // the patchbay's move
+
     e.stopPropagation(); e.preventDefault();
     canvas.focus();
     canvas.setPointerCapture(e.pointerId);
+
     if (e.button === 1 || e.button === 2) { drag = { kind: "pan", x: e.clientX, y: e.clientY }; return; }
+
     const p = plan.toPlan(e), hit = pick(p);
     if (!hit) { select(-1); return; }
     if (hit.index !== selected) select(hit.index);
+
     drag = { kind: hit.kind, from: p, start: [...items[hit.index].position], before: JSON.stringify(items) };
   }, { signal });
 
   canvas.addEventListener("pointermove", (e) => {
     if (!drag) return;
     if (drag.kind === "pan") { plan.panBy(e.clientX - drag.x, e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY; paint(); return; }
+
     const p = plan.toPlan(e), thing = items[selected];
+
     if (drag.kind === "thing") {
       thing.position[0] = snap(drag.start[0] + p[0] - drag.from[0]);
       thing.position[2] = snap(drag.start[2] + p[1] - drag.from[1]);
@@ -333,6 +397,7 @@ export function mount({ root, host, emit, signal }, kindName) {
       const yaw = (Math.atan2(-(p[0] - thing.position[0]), -(p[1] - thing.position[2])) * 180) / Math.PI;
       thing.yaw = e.shiftKey ? Math.round(yaw) : Math.round(yaw / 15) * 15;
     }
+
     paint();
   }, { signal });
 
@@ -350,8 +415,10 @@ export function mount({ root, host, emit, signal }, kindName) {
   canvas.addEventListener("contextmenu", (e) => { e.preventDefault(); e.stopPropagation(); }, { signal });
   canvas.addEventListener("dblclick", (e) => {
     e.stopPropagation();
+
     const p = plan.toPlan(e);
     if (pick(p)) return;
+
     const next = copy();
     next.push({ id: freshId(), ...kind.defaults([snap(p[0]), snap(p[1])]) });
     selected = next.length - 1;

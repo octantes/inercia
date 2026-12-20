@@ -18,10 +18,18 @@ function engineFiles() {
   return [...DIRS.flatMap((dir) => readdirSync(root + dir, { recursive: true }).filter((f) => f.endsWith(".js")).map((f) => dir + "/" + f).sort()), ...ROOT_FILES];
 }
 
-// every file git tracks outside the editor, which holds itself to its own tests (editor/tests/template.test.mjs)
+// every file git tracks outside the editor, whose layout and names are its own
 function trackedFiles() {
   const { execSync } = require_();
   return execSync("git ls-files", { cwd: root }).toString().split("\n").filter((f) => f && !f.startsWith("editor/"));
+}
+
+// the files the house style holds: the engine's and the editor's, but not what is vendored or generated
+function styledFiles() {
+  const { execSync } = require_();
+  const made = ["editor/client/library.js", "editor/client/studio.html"];
+  const editor = execSync("git ls-files editor", { cwd: root }).toString().split("\n");
+  return [...trackedFiles(), ...editor.filter((f) => f && !f.startsWith("editor/vendor/") && !made.includes(f))];
 }
 
 // read a file as lines
@@ -179,7 +187,7 @@ test("the house style holds: every file ends on its last line, never two blank l
   + "comments align per run and with their block's opening line, manifests in rows",
   async () => {
   const { houseStyle } = await import("./aligner.mjs");
-  const tracked = trackedFiles().filter((f) => !/\.(svg|png)$/.test(f));
+  const tracked = styledFiles().filter((f) => !/\.(svg|png)$/.test(f));
   const endsBlank = [], unaligned = [];
 
   for (const file of tracked) {
@@ -194,7 +202,7 @@ test("the house style holds: every file ends on its last line, never two blank l
 });
 test("no comment passes column 125, unless the code it follows already does", async () => {
   const { scan, EDGE } = await import("./aligner.mjs");
-  const files = trackedFiles().filter((f) => /\.m?js$/.test(f));
+  const files = styledFiles().filter((f) => /\.m?js$/.test(f));
   const long = [];
 
   for (const file of files) {
@@ -211,7 +219,7 @@ test("no comment passes column 125, unless the code it follows already does", as
 
 test("no line of code passes 165 characters, so every file fits the screen; documentation is free", () => {
   const code = (f) => /\.(m?js|html|json|css)$/.test(f) && f !== "docs.json";                // docs.json is generated
-  const files = trackedFiles().filter(code);
+  const files = styledFiles().filter(code);
   const long = [];
 
   for (const file of files) {

@@ -31,6 +31,7 @@ test("the files naming an asset are found at any depth, and a move rewrites them
     ["world.json", { sun: {} }],
   ]);
   assert.deepEqual(usersOf("assets/images/a.png", files), ["characters/ana.json", "levels/main.json"], "its own provenance is not a user");
+
   const moved = moveRefs("assets/images/a.png", "assets/images/c.png", files);
   assert.deepEqual(moved.map((m) => m.path), ["characters/ana.json", "levels/main.json"]);
   assert.deepEqual(moved[0].data.parts, ["assets/images/c.png", "assets/images/b.png"]);

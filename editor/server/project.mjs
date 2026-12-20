@@ -3,13 +3,17 @@
 // owns path safety, versions, atomic writes, the change journal and conflict copies
 
 // INVARIANTS
-// paths are project-relative with forward slashes; absolute paths, empty or dot segments ("..", ".git", ".inercia") are refused
+// paths are project-relative with forward slashes
+// absolute paths, empty or dot segments ("..", ".git", ".inercia") are refused
 // a version is the first 16 hex digits of a file's sha-256, so equal bytes are the same version wherever they came from
-// write(path, bytes, { base }) succeeds only when base names the current version: null means "must not exist", "*" overwrites anything
-// a refused write is never lost: its bytes land in .inercia/conflicts/ and the error carries that path and the current version
+// write(path, bytes, { base }) succeeds only when base names the current version:
+//   null means "must not exist", "*" overwrites anything
+// a refused write is never lost: its bytes land in .inercia/conflicts/ and the error carries
+//   that path and the current version
 // writes are atomic: bytes go to a temp file in .inercia/tmp, are synced, then renamed over the target
 // every accepted write and removal appends one line to .inercia/journal.jsonl: { t, path, version, previous, origin }
-// the board (board.html) is a file like any other, but readBoard/writeBoard skip the version check: one page owns the board at a time
+// the board (board.html) is a file like any other, but readBoard/writeBoard skip the version check:
+//   one page owns the board at a time
 
 import fs from "node:fs";
 import path from "node:path";
@@ -48,7 +52,9 @@ export function openProject(dir) {
   const meta = path.join(root, ".inercia");
   fs.mkdirSync(path.join(meta, "tmp"), { recursive: true });
   const watchers = new Set();
+
   let watcher = null;
+
   // the bytes we wrote last per path, so the watcher can tell our writes from outside edits
   const ours = new Map();
 
@@ -65,11 +71,14 @@ export function openProject(dir) {
   // every file in the project, skipping dot folders
   function list() {
     const out = [];
+
     // walk one folder
     const walk = (abs, rel) => {
       for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
         if (entry.name.startsWith(".")) continue;
+
         const r = rel ? rel + "/" + entry.name : entry.name;
+
         if (entry.isDirectory()) walk(path.join(abs, entry.name), r);
         else if (entry.isFile()) {
           const bytes = fs.readFileSync(path.join(abs, entry.name));
@@ -78,6 +87,7 @@ export function openProject(dir) {
       }
     };
     walk(root, "");
+
     return out.sort((a, b) => a.path.localeCompare(b.path));
   }
 
@@ -111,12 +121,15 @@ export function openProject(dir) {
     const now = read(file);
     const current = now ? now.version : null;
     if (base !== "*" && base !== current) throw new ConflictError(file, current, keepConflict(file, data));
+
     const version = versionOf(data);
     if (version === current) return { path: file, version, changed: false };
+
     ours.set(file, version);
     put(where(file), data);
     note({ path: file, version, previous: current, origin });
     emit({ path: file, version, origin });
+
     return { path: file, version, changed: true };
   }
 
@@ -126,10 +139,12 @@ export function openProject(dir) {
     const now = read(file);
     if (!now) return { path: file, version: null, changed: false };
     if (base !== "*" && base !== now.version) throw new ConflictError(file, now.version, keepConflict(file, now.bytes));
+
     ours.set(file, null);
     fs.rmSync(where(file));
     note({ path: file, version: null, previous: now.version, origin });
     emit({ path: file, version: null, origin });
+
     return { path: file, version: null, changed: true };
   }
 
@@ -159,22 +174,29 @@ export function openProject(dir) {
   // listen for changes, ours and outside edits alike; returns an unsubscribe
   function watch(fn) {
     watchers.add(fn);
+
     if (!watcher) {
       // outside edits (an editor, git checkout) arrive through the file system; our own writes were already announced
       watcher = fs.watch(root, { recursive: true }, (event, name) => {
         if (!name) return;
+
         const rel = name.split(path.sep).join("/");
         if (rel.split("/").some((s) => s.startsWith("."))) return;
+
         let file;
+
         try { file = cleanPath(rel); } catch { return; }
         try { if (fs.statSync(where(file)).isDirectory()) return; } catch {}
+
         const now = read(file);
         const version = now ? now.version : null;
         if (ours.get(file) === version) return;
+
         ours.set(file, version);
         emit({ path: file, version, origin: "disk" });
       });
     }
+
     return () => watchers.delete(fn);
   }
 

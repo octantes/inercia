@@ -5,8 +5,10 @@
   .box { background: var(--background-sunk); border: 1px solid var(--border); border-radius: var(--corner-high, 8px); overflow: hidden; width: 560px; }
   .bar { display: flex; gap: 6px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
   .bar .grow { flex: 1; }
-  input[type=text] { width: 140px; background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 3px 6px; font: inherit; }
-  button { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 3px 8px; font: inherit; cursor: pointer; }
+  input[type=text] { width: 140px; background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px);
+    padding: 3px 6px; font: inherit; }
+  button { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 3px 8px;
+    font: inherit; cursor: pointer; }
   button[aria-pressed=true] { border-color: var(--input); color: var(--input); }
   canvas { display: block; width: 560px; height: 400px; background: #100F0F; cursor: crosshair; touch-action: none; outline: none; }
   .foot { padding: 6px 8px; border-top: 1px solid var(--border); color: var(--text-dim); min-height: 1.45em; }

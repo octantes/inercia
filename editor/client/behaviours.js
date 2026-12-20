@@ -1,18 +1,22 @@
-// CONTRACT: checkBehaviour(path, data, engine, places?) -> [{ level, from, text }]; nodeTypes(engine) -> { [type]: description } | null
+// CONTRACT: checkBehaviour(path, data, engine, places?) -> [{ level, from, text }];
+//   nodeTypes(engine) -> { [type]: description } | null
 // CONTRACT: textOf(type, values) -> string; valuesOf(type, text, desc) -> { values } | { problem }
 // CONTRACT: toBoard(data, types, library?) -> patchbay markup; boardNodes(data) -> [{ [attribute]: value }]
 // CONTRACT: fromBoard(records, types, library?) -> { data, ids, problems }; portsOf(graph) -> { inputs, outputs }
 // CONTRACT: suggestions(files, manifests?) -> { event, light, "store key", graph, trigger, character }: names, sorted
-// behaviours is what the editor knows about behaviour files: project/behaviours/<id>.json, graphs the game's behavr system runs
+// behaviours is what the editor knows about behaviour files:
+//   project/behaviours/<id>.json, graphs the game's behavr system runs
 // owns checking a behaviour file against inercia's node types, and against the things in the project its nodes name,
 // and the round trip between a behaviour file and the patchbay board that edits it
 
 // INVARIANTS
-// a behaviour file is { version, kind: "behaviour", nodes: [{ id, type, values, at: [x, y] }], wires: [{ from: [node, port], to: [node, port] }] }
+// a behaviour file is { version, kind: "behaviour", nodes: [{ id, type, values, at: [x, y] }], wires: [{ from: [node,
+//   port], to: [node, port] }] }
 // the graph is checked by inercia's own behavr check, never a list of the editor's: what the game would refuse, this reports
 // suggestions reads a Map of project path -> json: events every manifest declares and every on or emit node uses, keys
 // every get or set uses, behaviour names, lights and triggers of every level by id, character names
-// at is the node's place on its board; it is the editor's, the game ignores it, and it must be two finite numbers when present
+// at is the node's place on its board
+// it is the editor's, the game ignores it, and it must be two finite numbers when present
 // a light node naming a light no level has is a warning, since a light may come from somewhere else; given places only
 // a mismatched or missing kind is a warning, like instance files; nothing here writes
 // on the board a node is <scv-logic data-type="bh-<type>">, its file id in data-x-node (scavenger never touches data-x-*),
@@ -47,8 +51,10 @@ function graphProblems(id, data, engine, library) {
   // a system of its own, silent, knowing the rest of the project
   const system = engine.createBehaviours();
   system.onReport(() => {});
+
   try {
-    for (const [other, g] of library) if (other !== id && g && Array.isArray(g.nodes)) system.setGraph(other, { nodes: g.nodes, wires: g.wires ?? [] }, { run: false });
+    for (const [other, g] of library) if (other !== id && g && Array.isArray(g.nodes)) system.setGraph(other, { nodes: g.nodes, wires: g.wires ?? [] },
+      { run: false });
     return system.setGraph(id, graph, { run: false });
   } finally {
     system.dispose();
@@ -59,6 +65,7 @@ function graphProblems(id, data, engine, library) {
 function cycle(self, data, library) {
   // the behaviours one file uses
   const usesOf = (g) => (Array.isArray(g?.nodes) ? g.nodes : []).filter((n) => n?.type === "use" && typeof n.values?.graph === "string").map((n) => n.values.graph);
+
   // depth first through what each one uses, never twice on one path
   const walk = (ids, path) => {
     for (const id of ids) {
@@ -69,13 +76,15 @@ function cycle(self, data, library) {
     }
     return null;
   };
+
   return walk(usesOf(data), []);
 }
 
 // a behaviour's ports: the names of its input and output nodes, in file order -> { inputs, outputs }
 export function portsOf(graph) {
   // the distinct names of one kind of port node
-  const names = (type) => [...new Set((Array.isArray(graph?.nodes) ? graph.nodes : []).filter((n) => n?.type === type && typeof n.values?.name === "string").map((n) => n.values.name))];
+  const names = (type) => [...new Set((Array.isArray(graph?.nodes) ? graph.nodes : []).filter((n) => n?.type === type
+    && typeof n.values?.name === "string").map((n) => n.values.name))];
   return { inputs: names("input"), outputs: names("output") };
 }
 
@@ -238,10 +247,14 @@ export function toBoard(data, types, library = {}, self = null) {
   // a use type per behaviour, never this one: using itself is never offered
   for (const [id, graph] of Object.entries(library)) {
     if (id === self || !/^[\w-]+$/.test(id)) continue;
+
     const { inputs, outputs } = portsOf(graph);
+
     defs.push(nodeDef({
       name: BOARD_TYPE("use", { graph: id }),
-      label: "use " + id + ": runs that behaviour here, " + (inputs.length || outputs.length ? "in " + (inputs.join(", ") || "nothing") + ", out " + (outputs.join(", ") || "nothing") : "which has no input or output nodes yet"),
+      label: "use " + id + ": runs that behaviour here, "
+        + (inputs.length || outputs.length ? "in " + (inputs.join(", ") || "nothing") + ", out " + (outputs.join(", ") || "nothing")
+        : "which has no input or output nodes yet"),
       inputType: false,
       inputs: inputs.map((name) => ({ name })),
       outputs: outputs.map((name) => ({ name })),
@@ -257,7 +270,7 @@ export function toBoard(data, types, library = {}, self = null) {
 // a behaviour file's nodes as the attributes of their board elements, wired by channel -> [{ [attribute]: value }]
 export function boardNodes(data) {
   const nodes = Array.isArray(data?.nodes) ? data.nodes : [];
-  const channel = new Map();     // "node\u0000port" -> channel
+  const channel = new Map();                                  // "node\u0000port" -> channel
 
   for (const w of Array.isArray(data?.wires) ? data.wires : []) {
     const key = w.from[0] + "\u0000" + w.from[1];
@@ -278,6 +291,7 @@ export function boardNodes(data) {
   return nodes.map((n, i) => {
     const [x, y] = Array.isArray(n.at) ? n.at : [80 + (i % 4) * 220, 80 + Math.floor(i / 4) * 140];
     const e = emits.get(n.id), rc = receives.get(n.id);
+
     return {
       "data-type": BOARD_TYPE(n.type, n.values),
       "data-x-node": n.id,
@@ -308,10 +322,12 @@ export function fromBoard(records, types, library = {}) {
     if (!kept[i]) { problems.push(`a ${r.type ?? "node"} is not a behaviour node and is not saved`); return; }
 
     const type = read[i].type;
+
     let id = typeof r.node === "string" && r.node !== "" && !seen.has(r.node) ? r.node : null;
 
     if (!id) {
       const base = type === "use" ? read[i].values.graph : type;
+
       let n = 1;
       while (taken.has(`${base}-${n}`)) n++;
       id = `${base}-${n}`;
@@ -347,9 +363,12 @@ export function fromBoard(records, types, library = {}) {
 // the names the project and the engine give for each kind of thing a value can name
 export function suggestions(files, manifests = []) {
   const out = { event: new Set(), light: new Set(), "store key": new Set(), graph: new Set(), trigger: new Set(), character: new Set() };
+
   for (const m of manifests) for (const e of m?.events ?? []) out.event.add(e);
+
   for (const [path, data] of files) {
     const graph = /^behaviours\/([\w-]+)\.json$/.exec(path);
+
     if (graph) {
       out.graph.add(graph[1]);
       for (const n of Array.isArray(data?.nodes) ? data.nodes : []) {
@@ -357,10 +376,14 @@ export function suggestions(files, manifests = []) {
         if ((n?.type === "get" || n?.type === "set") && typeof n.values?.key === "string") out["store key"].add(n.values.key);
       }
     }
+
     if (/^levels\/[\w-]+\.lights\.json$/.test(path)) for (const l of data?.lights ?? []) if (l?.id) out.light.add(l.id);
     if (/^levels\/[\w-]+\.triggers\.json$/.test(path)) for (const t of data?.triggers ?? []) if (t?.id) out.trigger.add(t.id);
+
     const character = /^characters\/([\w-]+)\.json$/.exec(path);
+
     if (character) out.character.add(character[1]);
   }
+
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, [...v].filter(Boolean).sort()]));
 }

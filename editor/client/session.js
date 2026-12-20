@@ -1,23 +1,30 @@
-// CONTRACT: session -> { ready, origin, info, file(path), files(), status(), onStatus(fn), flush(), history(), commit(message), journal(), on(event, fn), broadcast(event, detail) }
+// CONTRACT: session -> { ready, origin, info, file(path), files(), status(), onStatus(fn), flush(), history(),
+//   commit(message), journal(), on(event, fn), broadcast(event, detail) }
 // session is the page's one connection to the project: every component and node edits project files through it
 // owns the file cache, the durable write queue, the event stream and reconnects
 
 // INVARIANTS
 // one session per page: the module is a singleton, so every importer shares it
-// a write applies to the cache and every subscriber at once, then lands in localStorage before any network, so a closed page or a stopped server never loses it
-// queued writes go out per path, newest bytes only, with the version they were based on; a 409 adopts the server's copy, records the conflict (the server keeps our bytes in .inercia/conflicts) and tells subscribers
+// a write applies to the cache and every subscriber at once, then lands in localStorage before any network,
+//   so a closed page or a stopped server never loses it
+// queued writes go out per path, newest bytes only, with the version they were based on
+// a 409 adopts the server's copy, records the conflict
+//   (the server keeps our bytes in .inercia/conflicts) and tells subscribers
 // writes queued by an earlier page of this project are replayed on boot, before anything is read
-// the event stream reconnects on its own; a new server instance (a restart) refetches every cached file and flushes the queue
-// changes this page wrote come back on the stream tagged with its origin and are ignored; anyone else's reach subscribers with { origin }
+// the event stream reconnects on its own
+// a new server instance (a restart) refetches every cached file and flushes the queue
+// changes this page wrote come back on the stream tagged with its origin and are ignored
+// anyone else's reach subscribers with { origin }
 
 const origin = Math.random().toString(36).slice(2, 10);
-const cache = new Map();         // path -> { text, version, loaded: Promise }
-const subscribers = new Map();   // path -> Set<fn(text, meta)>
+const cache = new Map();                                // path -> { text, version, loaded: Promise }
+const subscribers = new Map();                          // path -> Set<fn(text, meta)>
 const statusFns = new Set();
-const eventFns = new Map();      // name -> Set<fn>
+const eventFns = new Map();                             // name -> Set<fn>
 const state = { online: false, instance: null, flushing: false, pending: 0, conflicts: [], lastSaved: 0, error: null };
-let pending = {};                // path -> { text, base, t }, loaded once the project is known
-let key = null;                  // localStorage key, per project folder
+
+let pending = {};                                       // path -> { text, base, t }, loaded once the project is known
+let key = null;                                         // localStorage key, per project folder
 let info = null;
 let retry = 0;
 let flushTimer = 0;
@@ -36,7 +43,9 @@ function persist() {
   } catch (e) {
     state.error = "could not keep unsaved edits locally: " + e.message;
   }
+
   state.pending = Object.keys(pending).length;
+
   announce();
 }
 
@@ -69,6 +78,7 @@ async function fetchFile(path) {
 function ensure(path) {
   let entry = cache.get(path);
   if (entry) return entry.loaded;
+
   entry = { text: null, version: null, loaded: null };
   cache.set(path, entry);
   entry.loaded = ready.then(() => fetchFile(path)).then((r) => {
@@ -76,6 +86,7 @@ function ensure(path) {
     entry.text = pending[path] ? pending[path].text : r.text;
     return entry;
   });
+
   return entry.loaded;
 }
 
@@ -88,12 +99,17 @@ function schedule(ms = 250) {
 // send every queued write; resolves when the queue is empty or the server is unreachable
 async function flush() {
   if (state.flushing) return schedule(100);
+
   state.flushing = true;
+
   announce();
+
   try {
     for (const path of Object.keys(pending)) {
       const job = pending[path];
+
       let res;
+
       try {
         res = await fetch("/api/file?path=" + encodeURIComponent(path), {
           method: job.text == null ? "DELETE" : "PUT",
@@ -104,12 +120,17 @@ async function flush() {
         setOnline(false);
         return schedule(Math.min(10000, 500 * 2 ** retry++));
       }
+
       retry = 0;
+
       setOnline(true);
+
       const answer = await res.json().catch(() => ({}));
+
       // a newer edit may have queued while this one was in flight; it stays queued against the new version
       const still = pending[path] === job;
       const entry = cache.get(path);
+
       if (res.ok) {
         if (entry) entry.version = answer.version;
         if (still) delete pending[path];
@@ -128,6 +149,7 @@ async function flush() {
         state.conflicts.push({ path, error: answer.error ?? res.statusText, t: Date.now() });
         delete pending[path];
       }
+
       persist();
     }
   } finally {
@@ -148,28 +170,36 @@ function file(path) {
   if (typeof path !== "string" || !path) throw new TypeError("a project file needs a path");
   return {
     path,
+
     // the file's text, or null when it does not exist
     async text() { return (await ensure(path)).text; },
+
     // the file parsed as json, or fallback when absent or unparsable
     async json(fallback = null) {
       const text = await this.text();
       if (text == null) return fallback;
       try { return JSON.parse(text); } catch { return fallback; }
     },
+
     // the version the cache holds
     get version() { return cache.get(path)?.version ?? null; },
+
     // replace the file; strings are written as is, anything else as indented json; null removes it
     async write(value) {
       const entry = await ensure(path);
       const text = value == null ? null : typeof value === "string" ? value : JSON.stringify(value, null, 2) + "\n";
       if (text === entry.text) return;
+
       entry.text = text;
+
       const base = pending[path] ? pending[path].base : entry.version;
       pending[path] = { text, base, t: Date.now() };
+
       persist();
       notify(path, { origin });
       schedule();
     },
+
     // listen for changes from anywhere; returns an unsubscribe
     subscribe(fn) {
       if (!subscribers.has(path)) subscribers.set(path, new Set());
@@ -192,9 +222,12 @@ function connect() {
     const { instance } = JSON.parse(e.data);
     const restarted = state.instance && state.instance !== instance;
     state.instance = instance;
+
     setOnline(true);
+
     if (restarted) refreshAll();
     if (Object.keys(pending).length) schedule(0);
+
     fire("hello", { instance, restarted });
   });
   events.addEventListener("change", async (e) => {
@@ -203,6 +236,7 @@ function connect() {
     if (change.origin === origin) return;
     const entry = cache.get(change.path);
     if (!entry || entry.version === change.version) return;
+
     // our own queued edit on this path will meet the change at flush time and keep both
     if (pending[change.path]) return;
     const fresh = await fetchFile(change.path);
@@ -252,26 +286,43 @@ const ready = reach().then((i) => {
   pending = load();
   state.pending = Object.keys(pending).length;
   state.instance = i.instance;
+
   setOnline(true);
   connect();
+
   if (state.pending) schedule(0);
+
   return i;
 });
 
 export const session = {
-  ready,                                                              // resolves with the server's info once connected
-  origin,                                                             // this page's id on the change stream
-  get info() { return info; },                                        // { id, instance, project, game, board }
-  file,                                                               // a handle on one project file
-  files: () => api("/api/files"),                                     // every project file with its version
-  status,                                                             // the session's state right now
-  onStatus(fn) { statusFns.add(fn); fn(status()); return () => statusFns.delete(fn); }, // listen for state changes
-  flush,                                                              // send queued writes now
-  history: () => api("/api/history"),                                 // git commits and uncommitted changes
-  commit: (message) => api("/api/commit", { method: "POST", body: JSON.stringify({ message }) }).then((r) => { fire("committed", r); return r; }), // commit the project folder
-  journal: (n = 50) => api("/api/journal?n=" + n),                    // the latest saves
-  on,                                                                 // listen for hello, change, saved, conflict, committed, and broadcasts
-  broadcast: (name, detail) => fire(name, detail),                    // tell every tool on this page (play listens for "look")
+  ready,                                           // resolves with the server's info once connected
+  origin,                                          // this page's id on the change stream
+  get info() { return info; },                     // { id, instance, project, game, board }
+  file,                                            // a handle on one project file
+  files: () => api("/api/files"),                  // every project file with its version
+  status,                                          // the session's state right now
+  flush,                                           // send queued writes now
+  history: () => api("/api/history"),              // git commits and uncommitted changes
+  journal: (n = 50) => api("/api/journal?n=" + n), // the latest saves
+  on,                                              // listen for hello, change, saved, conflict, committed, broadcasts
+
+  // listen for state changes
+  onStatus(fn) {
+    statusFns.add(fn);
+    fn(status());
+    return () => statusFns.delete(fn);
+  },
+
+  // commit the project folder
+  commit: (message) => api("/api/commit", { method: "POST", body: JSON.stringify({ message }) }).then((r) => {
+    fire("committed", r);
+    return r;
+  }),
+
+  // tell every tool on this page (play listens for "look")
+  broadcast: (name, detail) => fire(name, detail),
+
   // clear recorded conflicts once seen
   clearConflicts() { state.conflicts.length = 0; announce(); },
 };

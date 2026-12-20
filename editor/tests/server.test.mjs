@@ -26,16 +26,21 @@ test("writes check the base version, keep refused bytes and journal every change
   const a = project.write("levels/main.json", "{\"rooms\":[]}", { base: null });
   assert.equal(a.version, versionOf(Buffer.from("{\"rooms\":[]}")));
   assert.throws(() => project.write("levels/main.json", "x", { base: null }), ConflictError, "creating over an existing file");
+
   let conflict;
+
   try { project.write("levels/main.json", "stale edit", { base: "0000000000000000" }); } catch (e) { conflict = e; }
+
   assert.ok(conflict instanceof ConflictError);
   assert.equal(conflict.current, a.version);
   assert.equal(fs.readFileSync(path.join(project.dir, conflict.savedAs), "utf8"), "stale edit", "the refused edit is kept");
+
   const b = project.write("levels/main.json", "{\"rooms\":[1]}", { base: a.version, origin: "tab1" });
   assert.equal(project.read("levels/main.json").version, b.version);
   assert.equal(project.write("levels/main.json", "{\"rooms\":[1]}", { base: b.version }).changed, false, "same bytes change nothing");
   project.remove("levels/main.json", { base: b.version });
   assert.equal(project.read("levels/main.json"), null);
+
   const journal = project.journal();
   assert.deepEqual(journal.map((e) => e.version), [null, b.version, a.version]);
   assert.equal(journal[1].origin, "tab1");
@@ -45,10 +50,12 @@ test("writes check the base version, keep refused bytes and journal every change
 });
 
 test("the editor's head parts are injected ahead of every script and stripped from saved boards", () => {
-  const board = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>x</title><script id="scv-runtime">1</script></head><body><scv-patchbay></scv-patchbay></body></html>`;
+  const board = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>x</title><script id="scv-runtime">1</script></head>`
+    + `<body><scv-patchbay></scv-patchbay></body></html>`;
   const served = injectEditor(board);
   assert.ok(served.indexOf(HEAD) < served.indexOf("scv-runtime"), "the import map comes before any script");
   assert.equal(injectEditor(served).split("data-x-editor").length, served.split("data-x-editor").length, "injecting twice adds nothing");
+
   // a save writes boolean attributes as data-x-editor=""
   const saved = served.replace(/data-x-editor/g, 'data-x-editor=""');
   assert.equal(stripEditor(saved), board);
@@ -60,13 +67,16 @@ test("the server serves the studio, the api, events and git history over one ori
   execFileSync("git", ["init", "-q"], { cwd: game });
   execFileSync("git", ["config", "user.email", "editor@test"], { cwd: game });
   execFileSync("git", ["config", "user.name", "editor test"], { cwd: game });
+
   const studio = await startEditor({ game });
   const events = [];
   const abort = new AbortController();
+
   try {
     const page = await (await fetch(studio.url + "/board")).text();
     const shell = await (await fetch(studio.url + "/")).text();
-    assert.ok(shell.includes('id="studio-view"') && shell.includes("/editor/library.js") && !shell.includes('class="screen"'), "scavenger's studio at /, without its landing page");
+    assert.ok(shell.includes('id="studio-view"') && shell.includes("/editor/library.js") && !shell.includes('class="screen"'),
+      "scavenger's studio at /, without its landing page");
     assert.ok(page.includes("<scv-patchbay") && page.includes("/editor/boot.js"), "a blank board booting the editor");
     assert.equal((await fetch(studio.url + "/game/index.html")).status, 200);
     assert.equal((await fetch(studio.url + "/inercia/index.js")).status, 200);
@@ -76,14 +86,18 @@ test("the server serves the studio, the api, events and git history over one ori
     const stream = await fetch(studio.url + "/api/events", { signal: abort.signal });
     const reader = stream.body.getReader();
     const decoder = new TextDecoder();
+
     (async () => {
       let buf = "";
       try {
         for (;;) {
           const { value, done } = await reader.read();
           if (done) break;
+
           buf += decoder.decode(value);
+
           let i;
+
           while ((i = buf.indexOf("\n\n")) >= 0) {
             const block = buf.slice(0, i);
             buf = buf.slice(i + 2);
@@ -94,12 +108,14 @@ test("the server serves the studio, the api, events and git history over one ori
       } catch {}
     })();
 
-    const put = await fetch(studio.url + "/api/file?path=levels/main.json", { method: "PUT", headers: { "x-editor-base": "null", "x-editor-origin": "t1" }, body: "{}" });
+    const put = await fetch(studio.url + "/api/file?path=levels/main.json",
+      { method: "PUT", headers: { "x-editor-base": "null", "x-editor-origin": "t1" }, body: "{}" });
     assert.equal(put.status, 200);
     const { version } = await put.json();
     const got = await fetch(studio.url + "/api/file?path=levels/main.json");
     assert.equal(got.headers.get("x-editor-version"), version);
     assert.equal(await got.text(), "{}");
+
     const stale = await fetch(studio.url + "/api/file?path=levels/main.json", { method: "PUT", headers: { "x-editor-base": "null" }, body: "{\"x\":1}" });
     assert.equal(stale.status, 409);
     assert.equal((await stale.json()).current, version);
@@ -125,8 +141,10 @@ test("the server serves the studio, the api, events and git history over one ori
     assert.equal(history.git, true);
     assert.deepEqual(history.changes.map((c) => c.path).sort(), ["project/boards.json", "project/boards/main.html", "project/levels/main.json"]);
     assert.equal((await fetch(studio.url + "/api/commit", { method: "POST", body: JSON.stringify({ message: "" }) })).status, 400);
+
     const commit = await (await fetch(studio.url + "/api/commit", { method: "POST", body: JSON.stringify({ message: "first level" }) })).json();
     assert.match(commit.hash, /^[0-9a-f]{40}$/);
+
     history = await (await fetch(studio.url + "/api/history")).json();
     assert.equal(history.commits[0].subject, "first level");
     assert.deepEqual(history.changes, [], "the journal and temp files are not part of the project in git");
@@ -141,7 +159,9 @@ test("boards: a shelf of patchbay files in the project, a legacy board moved in,
   const game = temp();
   fs.mkdirSync(path.join(game, "project"), { recursive: true });
   fs.writeFileSync(path.join(game, "project", "board.html"), "<html><head></head><body><scv-patchbay><scv-item>old</scv-item></scv-patchbay></body></html>");
+
   const studio = await startEditor({ game });
+
   try {
     assert.ok(!fs.existsSync(path.join(game, "project", "board.html")), "the legacy board moved");
     let list = (await (await fetch(studio.url + "/api/boards")).json()).boards;
@@ -151,9 +171,11 @@ test("boards: a shelf of patchbay files in the project, a legacy board moved in,
     assert.ok(page.includes('<meta name="editor-board" content="main"'), "the board page knows which board it is");
 
     const put = (id, body) => fetch(studio.url + "/api/boards/" + id, { method: "PUT", body: JSON.stringify(body) });
-    assert.equal((await put("level-2", { title: "level 2", thumb: "data:image/png;base64,AA", html: `<html><head>${HEAD}</head><body><scv-patchbay></scv-patchbay></body></html>` })).status, 200);
+    assert.equal((await put("level-2",
+      { title: "level 2", thumb: "data:image/png;base64,AA", html: `<html><head>${HEAD}</head><body><scv-patchbay></scv-patchbay></body></html>` })).status, 200);
     assert.equal((await put("Bad Id", { title: "x" })).status, 400);
     assert.equal((await put("nope", { title: "x", html: "<p>not a board</p>" })).status, 400);
+
     const two = await (await fetch(studio.url + "/api/boards/level-2")).json();
     assert.equal(two.title, "level 2");
     assert.equal(two.thumb, "data:image/png;base64,AA");
@@ -169,7 +191,8 @@ test("boards: a shelf of patchbay files in the project, a legacy board moved in,
     assert.ok(!fs.existsSync(path.join(game, "project", "boards", "level-2.html")));
 
     // the library is project data
-    await fetch(studio.url + "/api/library", { method: "PUT", body: JSON.stringify({ id: "lib-1", title: "mine", source: "<template data-scv-comp=\"mine\"></template>" }) });
+    await fetch(studio.url + "/api/library",
+      { method: "PUT", body: JSON.stringify({ id: "lib-1", title: "mine", source: "<template data-scv-comp=\"mine\"></template>" }) });
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(game, "project", "library.json"), "utf8")).entries.map((e) => e.id), ["lib-1"]);
     await fetch(studio.url + "/api/library?ids=lib-1", { method: "DELETE" });
     assert.deepEqual((await (await fetch(studio.url + "/api/library")).json()).entries, []);
@@ -182,20 +205,25 @@ test("projects: one registry, every game on its own stable port, each studio lis
   const { addProject, readRegistry, removeProject, startAll, registryPath } = await import("../server/projects.mjs");
   const home = temp(), file = registryPath({ INERCIA_HOME: home });
   assert.equal(file, path.join(home, "projects.json"));
+
   const a = temp(), b = path.join(temp(), "my game");
   fs.mkdirSync(b);
+
   const ea = addProject(file, { game: a, port: 47100 });
   const eb = addProject(file, { game: b });
   assert.equal(addProject(file, { game: a }).name, ea.name, "a known game is found again");
   assert.equal(eb.name, "my-game");
   assert.notEqual(eb.port, ea.port);
   assert.equal(readRegistry(file).length, 2);
+
   // a vanished folder is skipped, not fatal
   const gone = temp(); addProject(file, { game: gone }); fs.rmSync(gone, { recursive: true });
+
   // ports may be taken on this machine, so run on free ones by rewriting the registry
   const reg = JSON.parse(fs.readFileSync(file, "utf8")); reg.projects.forEach((p) => (p.port = 0)); fs.writeFileSync(file, JSON.stringify(reg));
   const warned = [];
   const all = await startAll({ file, log: { warn: (m) => warned.push(m) } });
+
   try {
     assert.equal(all.servers.length, 2);
     assert.equal(warned.length, 1);
@@ -205,6 +233,7 @@ test("projects: one registry, every game on its own stable port, each studio lis
   } finally {
     await all.close();
   }
+
   assert.ok(removeProject(file, "my-game"));
   assert.equal(readRegistry(file).length, 2);
 });

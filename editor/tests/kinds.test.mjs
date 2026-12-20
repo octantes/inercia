@@ -7,6 +7,7 @@ import { KINDS, resolve, checkInstance } from "../client/kinds.js";
 
 const kind = KINDS.find((k) => k.id === "characters");
 const manifest = createCharacterController.manifest;
+
 // a read over an in-memory project
 const reader = (files) => async (p) => { if (!(p in files)) throw new Error("missing"); return JSON.stringify(files[p]); };
 
@@ -31,9 +32,11 @@ test("a missing base and a loop are problems, and resolving keeps what it has", 
 });
 
 test("the check reads the manifest: unknown options, wrong types, bad refs", () => {
-  const ok = checkInstance(kind, "characters/p.json", { kind: "character", controller: { maxSpeed: 4 }, refs: { input: "input", collision: "collision" } }, manifest);
+  const ok = checkInstance(kind, "characters/p.json", { kind: "character", controller: { maxSpeed: 4 }, refs: { input: "input", collision: "collision" } },
+    manifest);
   assert.deepEqual(ok, []);
-  const bad = checkInstance(kind, "characters/p.json", { kind: "rig", controller: { maxSped: 4, accel: "fast" }, refs: { scene: "scene", input: 3 } }, manifest).map((p) => p.text);
+  const bad = checkInstance(kind, "characters/p.json", { kind: "rig", controller: { maxSped: 4, accel: "fast" }, refs: { scene: "scene", input: 3 } },
+    manifest).map((p) => p.text);
   assert.deepEqual(bad, [
     'characters/p.json: kind is "rig", expected "character"',
     "characters/p.json: controller.maxSped is not an option of createCharacterController",
@@ -47,7 +50,9 @@ test("a rig checks its vec3s and the character it targets", async () => {
   const { createCameraRig } = await import("inercia");
   const rigs = KINDS.find((k) => k.id === "rigs");
   const exists = (kindId, n) => kindId === "characters" && n === "player";
-  assert.deepEqual(checkInstance(rigs, "rigs/main.json", { kind: "rig", target: "player", rig: { offset3rd: [0, 2, 4], eyeHeight: null } }, createCameraRig.manifest, exists), []);
-  const bad = checkInstance(rigs, "rigs/main.json", { kind: "rig", target: "ghost", rig: { offset3rd: [0, 2] } }, createCameraRig.manifest, exists).map((p) => p.text);
+  assert.deepEqual(checkInstance(rigs, "rigs/main.json", { kind: "rig", target: "player", rig: { offset3rd: [0, 2, 4], eyeHeight: null } }, createCameraRig.manifest,
+    exists), []);
+  const bad = checkInstance(rigs, "rigs/main.json", { kind: "rig", target: "ghost", rig: { offset3rd: [0, 2] } }, createCameraRig.manifest,
+    exists).map((p) => p.text);
   assert.deepEqual(bad, ["rigs/main.json: rig.offset3rd must be three numbers", 'rigs/main.json: target "ghost" is not in characters/']);
 });

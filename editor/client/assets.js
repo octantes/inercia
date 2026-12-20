@@ -16,8 +16,10 @@
 // sections are folders so a shared library of assets, kept outside one game, can later hold the same sections
 
 export const SECTIONS = [
-  { id: "images", label: "images", about: "images are the game's pictures: tiles, sprite parts, sheets - each with where it came from", exts: ["png", "jpg", "jpeg", "webp", "gif", "svg", "avif", "bmp"] },
-  { id: "audio", label: "audio", about: "audio is the game's sound: music, effects, voices - each with where it came from", exts: ["wav", "ogg", "mp3", "flac", "m4a", "aac", "opus"] },
+  { id: "images", label: "images", about: "images are the game's pictures: tiles, sprite parts, sheets - each with where it came from",
+    exts: ["png", "jpg", "jpeg", "webp", "gif", "svg", "avif", "bmp"] },
+  { id: "audio", label: "audio", about: "audio is the game's sound: music, effects, voices - each with where it came from",
+    exts: ["wav", "ogg", "mp3", "flac", "m4a", "aac", "opus"] },
   { id: "other", label: "other", about: "every other asset the game keeps: fonts, data, anything without a section of its own", exts: [] },
 ];
 
