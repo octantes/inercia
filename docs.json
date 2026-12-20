@@ -9426,6 +9426,241 @@
       "functions": []
     },
     {
+      "path": "systems/timeln.js",
+      "name": "timeln",
+      "domain": "systems",
+      "is": "timeln is the timeline system: authored timelines of eased values and cued events, played in seconds",
+      "owns": "timelines, their playheads, value sources by name, and the preconditions a timeline needs to play",
+      "contract": "createTimelines(options) -> { id, phase, order, tick, setTimeline, removeTimeline, check, timelines, play, prepare, stop, seek, ready, playing, setSource, removeSource, sources, snapshot, restore, onReport, reports, stats, dispose, disposed }",
+      "returns": [
+        {
+          "name": "playing(id)",
+          "shape": "{ id, time, length, loop } | null"
+        }
+      ],
+      "invariants": [
+        "a timeline is data: { version, kind: \"timeline\", length, loop?, needs?, tracks }; time is in seconds, never beats",
+        "a value track is { id, target, clips: [{ at, length, keys: [{ t, value, ease? }] }] }; t counts from its clip's start",
+        "an event track is { id, cues: [{ at, event, payload? }] }; a cue emits its event on the events bus as it is crossed",
+        "a target is \"<source>.<path>\": the store source writes store keys, any other is a source the game named",
+        "a plain object source is written by dotted path; one with set(path, value) is asked instead",
+        "numbers and arrays of numbers ease between keys; any other value holds until the next key",
+        "ease is linear, step, in, out or inout; a key's ease shapes the stretch leading to it",
+        "a track writes where a clip covers the playhead; past a clip it holds that clip's last value, before every clip nothing",
+        "a later clip wins where clips overlap",
+        "needs are store conditions { key, op, to }; play refuses unless every one holds, and says so as timeline:refused",
+        "prepare(id) writes the store so every need holds, then plays: what a tool's play button does",
+        "time advances only by ctx.stepTime in tick, so a timeline plays the same on every run with the same steps",
+        "cues fire in time order, those at the same time in track order; a loop fires the cues it wraps over",
+        "seek writes the values at a time and fires no cue",
+        "playing a timeline that plays restarts it; play(id, { from }) starts part way, and no cue before from fires",
+        "it emits timeline:start and timeline:end; a looping timeline never ends on its own",
+        "setTimeline never throws on authored data: a timeline with problems is reported as timeline and not taken",
+        "a target whose source is missing, or whose write throws, is reported as target once per track until it writes",
+        "a timeline taken again while playing keeps its playhead, clamped to its new length",
+        "snapshot() is plain data when the store and payloads are, and restore(snapshot) resumes every playhead"
+      ],
+      "notes": [],
+      "factory": {
+        "export": "createTimelines",
+        "summary": "authored timelines of eased values and cued events, played in seconds when their needs hold",
+        "tier": "system",
+        "options": {
+          "store": {
+            "kind": "capability",
+            "of": "store",
+            "doc": "the source named store, and where needs are read"
+          },
+          "events": {
+            "kind": "capability",
+            "of": "events",
+            "doc": "the bus cues emit on, with timeline:start, end and refused"
+          },
+          "sources": {
+            "kind": "value",
+            "type": "object",
+            "doc": "sources by name at creation: plain objects, or { set(path, value), paths?() }"
+          },
+          "timelines": {
+            "kind": "value",
+            "type": "object",
+            "doc": "timelines to take at creation, by id"
+          },
+          "id": {
+            "kind": "value",
+            "type": "string",
+            "default": "timeln",
+            "doc": "the system id"
+          },
+          "order": {
+            "kind": "value",
+            "type": "number",
+            "default": 28,
+            "doc": "order within the update phase"
+          },
+          "signal": {
+            "kind": "value",
+            "type": "AbortSignal",
+            "doc": "disposes the instance when aborted"
+          }
+        },
+        "methods": [
+          {
+            "name": "onReport",
+            "shared": true,
+            "params": "listener",
+            "doc": "hear this factory's reports",
+            "returns": "() => void"
+          },
+          {
+            "name": "tick",
+            "params": "ctx",
+            "doc": "advance every playing timeline by one fixed step",
+            "returns": null
+          },
+          {
+            "name": "setTimeline",
+            "params": "id, data",
+            "doc": "take a timeline, or report its problems and keep what was there",
+            "returns": "[{ code, message }]"
+          },
+          {
+            "name": "removeTimeline",
+            "params": "id",
+            "doc": "forget a timeline, stopping it",
+            "returns": "boolean"
+          },
+          {
+            "name": "check",
+            "params": "data",
+            "doc": "the problems a timeline's data would be refused for, without taking it",
+            "returns": "[{ code, message }]"
+          },
+          {
+            "name": "timelines",
+            "params": "",
+            "doc": "the ids of every timeline taken",
+            "returns": "[id]"
+          },
+          {
+            "name": "ready",
+            "params": "id",
+            "doc": "whether every need of a timeline holds now",
+            "returns": "boolean"
+          },
+          {
+            "name": "play",
+            "params": "id, opts",
+            "doc": "start a timeline when its needs hold, from 0 or from a time",
+            "returns": "boolean"
+          },
+          {
+            "name": "prepare",
+            "params": "id, opts",
+            "doc": "make every need of a timeline hold by writing the store, then play it",
+            "returns": "boolean"
+          },
+          {
+            "name": "stop",
+            "params": "id",
+            "doc": "stop a timeline where it is, its values left as written",
+            "returns": "boolean"
+          },
+          {
+            "name": "seek",
+            "params": "id, time",
+            "doc": "write a timeline's values at a time without firing cues; a playing one moves its playhead there",
+            "returns": null
+          },
+          {
+            "name": "playing",
+            "params": "id",
+            "doc": "where a playing timeline is",
+            "returns": "{ id, time, length, loop } | null"
+          },
+          {
+            "name": "setSource",
+            "params": "name, source",
+            "doc": "name a source the targets can write to: a plain object, or { set(path, value), paths?() }",
+            "returns": null
+          },
+          {
+            "name": "removeSource",
+            "params": "name",
+            "doc": "forget a source by name",
+            "returns": "boolean"
+          },
+          {
+            "name": "sources",
+            "params": "",
+            "doc": "every source a target can name, with the paths it offers",
+            "returns": "[{ name, paths }]"
+          },
+          {
+            "name": "snapshot",
+            "params": "",
+            "doc": "every playhead as plain data",
+            "returns": "{ heads: { [id]: time } }"
+          },
+          {
+            "name": "restore",
+            "params": "snap",
+            "doc": "put the playheads back, for timelines still taken",
+            "returns": null
+          },
+          {
+            "name": "stats",
+            "params": "",
+            "doc": "counts for inspection",
+            "returns": "{ timelines, playing, sources, fired }"
+          },
+          {
+            "name": "dispose",
+            "params": "",
+            "doc": "drop every timeline, playhead and source",
+            "returns": null
+          }
+        ],
+        "values": [
+          {
+            "name": "id",
+            "doc": "kernel system id"
+          },
+          {
+            "name": "phase",
+            "doc": "update phase"
+          },
+          {
+            "name": "order",
+            "doc": "after behaviours, which start timelines"
+          },
+          {
+            "name": "reports",
+            "doc": ""
+          },
+          {
+            "name": "disposed",
+            "doc": ""
+          }
+        ],
+        "events": [
+          "timeline:start",
+          "timeline:end",
+          "timeline:refused"
+        ],
+        "reports": [
+          "timeline",
+          "target",
+          "callback"
+        ],
+        "system": {
+          "phase": "update",
+          "order": 28
+        }
+      },
+      "functions": []
+    },
+    {
       "path": "systems/trigger.js",
       "name": "trigger",
       "domain": "systems",
@@ -9610,6 +9845,7 @@
         "systems/scene.js",
         "systems/standee.js",
         "systems/target.js",
+        "systems/timeln.js",
         "systems/trigger.js"
       ]
     },

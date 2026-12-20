@@ -1,8 +1,9 @@
 // timeln is the timeline system: authored timelines of eased values and cued events, played in seconds
 // owns timelines, their playheads, value sources by name, and the preconditions a timeline needs to play
 
-// CONTRACT: createTimelines(options) -> { id, phase, order, tick, setTimeline, removeTimeline, check, timelines, play, prepare,
-//   stop, seek, ready, playing, setSource, removeSource, sources, snapshot, restore, onReport, reports, stats, dispose, disposed }
+// CONTRACT: createTimelines(options) -> { id, phase, order, tick, setTimeline, removeTimeline, check, timelines, play,
+//   prepare, stop, seek, ready, playing, setSource, removeSource, sources, snapshot, restore, onReport, reports, stats,
+//   dispose, disposed }
 
 // RETURNS: playing(id) -> { id, time, length, loop } | null
 
