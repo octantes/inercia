@@ -67,6 +67,7 @@ export function factoryRecipes() {
     createTriggers: (extra) => engine.createTriggers({ scene: scene(), ...extra }),
     createBehaviours: (extra) => engine.createBehaviours({ ...extra }),
     createTimelines: (extra) => engine.createTimelines({ ...extra }),
+    createSkeletons: (extra) => engine.createSkeletons({ ...extra }),
     createEvents: (extra) => engine.createEvents({ ...extra }),
     createSky: (extra) => engine.createSky({ renderer: renderer(), ...extra }),
     createCapture: (extra) => engine.createCapture({ canvas: makeCaptureCanvas(), ...extra }),

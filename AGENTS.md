@@ -35,7 +35,7 @@ Everything else is written once, in its own place:
 ## Layout
 - The engine is four folders, never deeper than a folder inside them; `tests/unit/tmplate.test.mjs` holds the layout. A fifth, `assets/`, belongs to the landing page, not the engine: its fonts, images and link preview.
   - `control/` - the architecture, named like a processor's control unit: `clock` (time), `kernel` (dispatch), `orchstr` (composition), `monitor` (inspection), `factory` (the factory shape, reports and the relay), `random` (the seeded stream).
-  - `systems/` - every factory that ticks, that is whose manifest declares a kernel registration (`system`): `input`, `camera`, `scene`, `lights`, `actions`, `target`, `physics`, `charctl`, `camrig`, `trigger`, `animate`, `dayclck`, `prtcls`, `standee`, `behavr`, `timeln`, `profilr`. Nothing that ticks lives anywhere else.
+  - `systems/` - every factory that ticks, that is whose manifest declares a kernel registration (`system`): `input`, `camera`, `scene`, `lights`, `actions`, `target`, `physics`, `charctl`, `camrig`, `trigger`, `animate`, `dayclck`, `prtcls`, `standee`, `behavr`, `timeln`, `skeletn`, `profilr`. Nothing that ticks lives anywhere else.
   - `services/` - everything a game calls, one folder per domain:
     - `maths/` vector, quatern, matrix, frustum: the math everything is written in
     - `render/` render, startup, postfx, compute, skybox, sprites, labels, lnbatch, atlas, figure, basis, ribbon, skinmat
@@ -82,7 +82,7 @@ Everything else is written once, in its own place:
 - Everything runs headless: `requestFrame`, `now` and `step()` drive the clock in tests.
 - Systems order:
   - input: `input` 0, `actions` 10, then a game's look systems
-  - update: `beginFrame` hooks -1000, `dayclck` -10, `animate` 4, `charctl` 5, `physics` 8, `scene` 10, `standee` 12, `camrig` 15, `camera` and `lights` 20, `trigger` 25, `target` 26, `behavr` 27, `timeln` 28, `prtcls` 30
+  - update: `beginFrame` hooks -1000, `dayclck` -10, `animate` 4, `charctl` 5, `physics` 8, `skeletn` 9, `scene` 10, `standee` 12, `camrig` 15, `camera` and `lights` 20, `trigger` 25, `target` 26, `behavr` 27, `timeln` 28, `prtcls` 30
   - presentation: interpolation, at each capability's `interpolateOrder`
   - render: the game's render function at 0, `profilr` at 1000
 
@@ -141,6 +141,7 @@ graph TD
     Standee
     Behavr
     Timeln
+    Skeletn
     Profilr
   end
   subgraph Services
@@ -172,6 +173,7 @@ graph TD
   Kernel -->|update| Timeln
   Behavr --> Timeln
   Timeln --> State
+  Kernel -->|update| Skeletn
   Kernel -->|render| Profilr
   Profilr --> Monitor
   Actions --> Input
@@ -200,4 +202,4 @@ graph TD
   7. the web layer: lifecycle, offline and install, url state, broadcast channel, drag and drop, webgpu compute, gamepad bindings, overlay anchoring
 - **Authoring** - factories return api objects and carry manifests on purpose: a tool outside the engine can list every system, build it from data, wire capabilities by name, and tune live options while the game runs. An authoring layer works over the same factories and kernel; it is never a separate runtime.
 - **After 1.0** - workers and deeper web capabilities, and what authoring tools built on the manifests ask of the engine.
-- **Deferred** - system lifecycle hooks (init, dispose); a variable-timestep physics mode; IK and animation blend trees (skinned meshes and keyframe clips are in, and standees drive `services/render/figure.js` layers with procedural motion); workers and SharedArrayBuffer simulation (`serve.mjs` is already cross-origin isolated); WebCodecs capture.
+- **Deferred** - system lifecycle hooks (init, dispose); a variable-timestep physics mode; animation blend trees (skinned meshes, keyframe clips and kinematic skeletons with ik are in, and standees drive `services/render/figure.js` layers with procedural motion); workers and SharedArrayBuffer simulation (`serve.mjs` is already cross-origin isolated); WebCodecs capture.

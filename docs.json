@@ -9128,6 +9128,176 @@
       "functions": []
     },
     {
+      "path": "systems/skeletn.js",
+      "name": "skeletn",
+      "domain": "systems",
+      "is": "skeletn is the kinematic skeleton system: joint hierarchies posed directly or by ik, solved each step into parameters",
+      "owns": "skeletons, their joints' local rotations, chain targets, and the parameters each solve produces for the art",
+      "contract": "createSkeletons(options) -> { id, phase, order, tick, add, get, skeletons, snapshot, restore, onReport, reports, stats, dispose, disposed }",
+      "returns": [
+        {
+          "name": "skeleton handle",
+          "shape": "{ id, joints, chains, set(patch), rotate(joint, rotation), reach(chain, target, opts?), release(chain), pose(), params(), remove(), removed }"
+        }
+      ],
+      "invariants": [
+        "a skeleton is { id, position, yaw, joints: [{ name, parent?, offset, limit? }], chains: [{ name, joints, pole? }] }",
+        "a joint's offset is its rest place in its parent's frame; a root joint's is in the skeleton's frame",
+        "a joint's local rotation turns everything under it; world rotations and positions follow from the root down",
+        "the skeleton's frame is its position turned by yaw about +y; yaw 0 faces -z, the engine's forward",
+        "a chain names joints from its root to its tip, each the parent of the next; three joints solve analytically",
+        "a longer chain solves by fabrik, its root fixed, at most options.iterations passes or until within tolerance",
+        "a two-bone chain bends toward its pole, a world point or a function returning one, else the way it is bent now",
+        "a target is a world point or a function returning one, read once per solve; weight blends from the authored pose",
+        "a limit is the most degrees a joint may turn from rest; ik and rotate clamp to it, and a clamped chain reports its error",
+        "every solve runs in tick from ctx.stepTime order alone: no clock, no randomness, so the same inputs pose the same",
+        "params() is plain data from the last solve: per joint its world position, bend, and where the camera sits for it",
+        "the camera is read from options.camera, else ctx's world.camera; with none, the view parameters are null",
+        "a view is { azimuth, elevation, distance, direction }: azimuth 0 is the camera straight ahead of the joint",
+        "azimuth is positive toward the joint's right; direction is the azimuth's sector of options.directions, 0 ahead",
+        "a target or pole function that throws or returns no finite point is reported as target, and that chain rests",
+        "add refuses a malformed skeleton whole: unknown or later parents, duplicate names, non-finite numbers, broken chains",
+        "snapshot() is plain data: every skeleton's position, yaw and local rotations; targets given as points come back too"
+      ],
+      "notes": [],
+      "factory": {
+        "export": "createSkeletons",
+        "summary": "kinematic skeletons posed directly or by ik each fixed step, solved into parameters for the art",
+        "tier": "system",
+        "options": {
+          "camera": {
+            "kind": "capability",
+            "of": "camera",
+            "doc": "the camera the view parameters are measured from; else the world's"
+          },
+          "directions": {
+            "kind": "value",
+            "type": "number",
+            "default": 8,
+            "doc": "how many direction sectors a view is cut into"
+          },
+          "iterations": {
+            "kind": "value",
+            "type": "number",
+            "default": 12,
+            "doc": "the most fabrik passes per chain per solve"
+          },
+          "tolerance": {
+            "kind": "value",
+            "type": "number",
+            "default": 0.0001,
+            "unit": "m",
+            "doc": "how close a chain's tip counts as reached"
+          },
+          "id": {
+            "kind": "value",
+            "type": "string",
+            "default": "skeletn",
+            "doc": "the system id"
+          },
+          "order": {
+            "kind": "value",
+            "type": "number",
+            "default": 9,
+            "doc": "order within the update phase"
+          },
+          "signal": {
+            "kind": "value",
+            "type": "AbortSignal",
+            "doc": "disposes the instance when aborted"
+          }
+        },
+        "methods": [
+          {
+            "name": "onReport",
+            "shared": true,
+            "params": "listener",
+            "doc": "hear this factory's reports",
+            "returns": "() => void"
+          },
+          {
+            "name": "tick",
+            "params": "ctx, world",
+            "doc": "solve every skeleton for this step",
+            "returns": null
+          },
+          {
+            "name": "add",
+            "params": "def",
+            "doc": "add a skeleton from its definition",
+            "returns": "handle"
+          },
+          {
+            "name": "get",
+            "params": "id",
+            "doc": "a skeleton's handle by id",
+            "returns": "handle | null"
+          },
+          {
+            "name": "skeletons",
+            "params": "",
+            "doc": "the ids of every skeleton",
+            "returns": "[id]"
+          },
+          {
+            "name": "snapshot",
+            "params": "",
+            "doc": "every skeleton's pose and point targets as plain data",
+            "returns": "{ skeletons }"
+          },
+          {
+            "name": "restore",
+            "params": "snap",
+            "doc": "put poses and point targets back on the skeletons still here",
+            "returns": null
+          },
+          {
+            "name": "stats",
+            "params": "",
+            "doc": "counts for inspection",
+            "returns": "{ skeletons, joints, solves, unreached }"
+          },
+          {
+            "name": "dispose",
+            "params": "",
+            "doc": "drop every skeleton",
+            "returns": null
+          }
+        ],
+        "values": [
+          {
+            "name": "id",
+            "doc": "kernel system id"
+          },
+          {
+            "name": "phase",
+            "doc": "update phase"
+          },
+          {
+            "name": "order",
+            "doc": "after physics moves bodies, before the scene composes"
+          },
+          {
+            "name": "reports",
+            "doc": ""
+          },
+          {
+            "name": "disposed",
+            "doc": ""
+          }
+        ],
+        "events": [],
+        "reports": [
+          "target"
+        ],
+        "system": {
+          "phase": "update",
+          "order": 9
+        }
+      },
+      "functions": []
+    },
+    {
       "path": "systems/standee.js",
       "name": "standee",
       "domain": "systems",
@@ -9857,6 +10027,7 @@
         "systems/profilr.js",
         "systems/prtcls.js",
         "systems/scene.js",
+        "systems/skeletn.js",
         "systems/standee.js",
         "systems/target.js",
         "systems/timeln.js",
