@@ -2,9 +2,9 @@
 // owns the source list, the diagnostic history and counts, the debug toggles, and the snapshots built from them
 // it never keeps a counter of its own about a source
 
-// CONTRACT: createMonitor({ ticks?, expose?, signal? }?) -> { add, remove, metrics, diagnostics, counts, onDiagnostic,
-//   onTrace, report, addToggle, setTicks, setDebug, setOption, addOption, settings, exportOptions, applyOptions,
-//   inspect, stats, dispose, disposed }
+// CONTRACT: createMonitor({ ticks?, expose?, signal? }?) -> { add, source, remove, metrics, diagnostics, counts,
+//   onDiagnostic, onTrace, report, addToggle, setTicks, setDebug, setOption, addOption, settings, exportOptions,
+//   applyOptions, inspect, stats, dispose, disposed }
 
 // RETURNS: inspect() -> { metrics, diagnostics, counts, debug: [{ name, doc, on }], options: [{ source, key, value, doc,
 //   type, min, max, step, unit, group, values, setting }] }
@@ -22,6 +22,7 @@
 // a throwing diagnostic listener is isolated and counted; nothing a source or listener does throws out
 // options lists every live option of every source whose factory declares them and whose api has getOptions
 // setOption goes through the api's own setOptions
+// source(name) hands out the api added under that name, so a tool in the page acts through the api itself, never around it
 // onTrace hears { source, trace } from every source whose api offers onTrace, the ones added later included
 // a source's traces are followed only while someone listens, since a source may build them only then
 // debug toggles are registered by name with a get and a set; setDebug never throws, a failing toggle is reported as debug
@@ -133,6 +134,11 @@ export function createMonitor(options) {
       own.error("source", error, { source: name });
       return null;
     }
+  }
+
+  // a source's api by the name it was added under, for a tool in the page to act on -> api | null
+  function source(name) {
+    return sources.get(name)?.api ?? null;
   }
 
   // forget a source and stop hearing it -> boolean
@@ -286,6 +292,7 @@ export function createMonitor(options) {
 
   const api = {
     add,                                           // take a source's stats and reports
+    source,                                        // a source's api by name
     remove,                                        // forget a source
     metrics,                                       // one namespaced metrics snapshot
     get diagnostics() { return history.slice(); }, // the recent diagnostics, oldest first
@@ -400,6 +407,7 @@ defineFactory(createMonitor, {
   },
   methods: [
     "add",
+    "source",
     "remove",
     "metrics",
     "counts",

@@ -1,8 +1,8 @@
 // store is the reactive game-state store; holds flags/counters/values with change notifications
 // owns the value map and per-key plus global subscriptions
 
-// CONTRACT: createStore(options) -> { get, set, add, replace, has, keys, size, clear, subscribe, onChange, snapshot,
-//   restore, onReport, reports, dispose, data }
+// CONTRACT: createStore(options) -> { get, set, add, replace, has, keys, size, clear, subscribe, onChange, onTrace,
+//   snapshot, restore, onReport, reports, dispose, data }
 
 // INVARIANTS
 // a listener that throws is isolated, so the others still run, and reported as callback with its key
@@ -18,6 +18,7 @@
 // dispose clears data and listeners and is idempotent
 // reactive game-state store over a Map; initial may be a plain object or a Map
 // subscribe(key, fn) receives (value, previous); subscribe("*", fn) and onChange(fn) receive (key, value, previous)
+// onTrace(fn) hears { snapshot } at once, then { key, value, previous } per change, or { key, removed: true, previous }
 
 // notify one key's listeners and then the wildcard listeners
 import { defineFactory, finishApi, reporter } from "../../control/factory.js";
@@ -39,6 +40,16 @@ export function createStore(options) {
   const initial = options.initial ?? {};
   const data = new Map(initial instanceof Map ? initial : Object.entries(initial));
   const listeners = new Map();                                                      // key -> Set of fn
+  const tracers = new Set();                                                        // trace listeners
+
+  // tell the listeners of one change, then the trace listeners
+  function changed(key, value, previous, removed) {
+    emit(listeners, key, value, previous, report);
+    if (!tracers.size) return;
+
+    const record = removed ? { key, removed: true, previous } : { key, value, previous };
+    for (const fn of [...tracers]) { try { fn(record); } catch (error) { report.error("callback", error, { key, hook: "onTrace" }); } }
+  }
 
   // read a value, or a fallback when the key is absent -> value
   function get(key, fallback) {
@@ -50,7 +61,7 @@ export function createStore(options) {
     const previous = data.get(key);
     if (data.has(key) && Object.is(previous, value)) return false;
     data.set(key, value);
-    emit(listeners, key, value, previous, report);
+    changed(key, value, previous, false);
     return true;
   }
 
@@ -87,7 +98,7 @@ export function createStore(options) {
     for (const key of removed) {
       const previous = data.get(key);
       data.delete(key);
-      emit(listeners, key, undefined, previous, report);
+      changed(key, undefined, previous, true);
     }
   }
 
@@ -111,6 +122,16 @@ export function createStore(options) {
     return subscribe("*", fn);
   }
 
+  // hear the whole store at once, then every change, for inspection tools -> () => void
+  function onTrace(fn) {
+    if (typeof fn !== "function") throw new TypeError("onTrace needs a listener function");
+
+    tracers.add(fn);
+    try { fn({ snapshot: snapshot() }); } catch (error) { report.error("callback", error, { hook: "onTrace" }); }
+
+    return () => tracers.delete(fn);
+  }
+
   // return a plain copy of all values -> { [key]: value }
   function snapshot() {
     return Object.fromEntries(data.entries());
@@ -128,7 +149,7 @@ export function createStore(options) {
         if (!keep.has(key)) {
           const previous = data.get(key);
           data.delete(key);
-          emit(listeners, key, undefined, previous, report);
+          changed(key, undefined, previous, true);
         }
       }
     }
@@ -139,6 +160,7 @@ export function createStore(options) {
   // clear data and listeners
   function dispose() {
     listeners.clear();
+    tracers.clear();
     data.clear();
   }
 
@@ -160,6 +182,7 @@ export function createStore(options) {
     clear,     // remove every key
     subscribe, // subscribe to one key or "*"
     onChange,  // subscribe to every change
+    onTrace,   // hear the whole store, then every change
     snapshot,  // return a plain copy
     restore,   // apply a snapshot
     dispose,   // release data and listeners
@@ -199,6 +222,7 @@ defineFactory(createStore, {
     "clear",
     "subscribe",
     "onChange",
+    "onTrace",
     "snapshot",
     "restore",
     "dispose",
