@@ -504,7 +504,7 @@
       "domain": "control",
       "is": "monitor is where the engine is inspected: it measures every source's stats(), hears every report, lists toggles",
       "owns": "the source list, the diagnostic history and counts, the debug toggles, and the snapshots built from them",
-      "contract": "createMonitor({ ticks?, expose?, signal? }?) -> { add, remove, metrics, diagnostics, counts, onDiagnostic, onTrace, report, addToggle, setTicks, setDebug, setOption, addOption, settings, exportOptions, applyOptions, inspect, stats, dispose, disposed }",
+      "contract": "createMonitor({ ticks?, expose?, signal? }?) -> { add, source, remove, metrics, diagnostics, counts, onDiagnostic, onTrace, report, addToggle, setTicks, setDebug, setOption, addOption, settings, exportOptions, applyOptions, inspect, stats, dispose, disposed }",
       "returns": [
         {
           "name": "inspect()",
@@ -524,6 +524,7 @@
         "a throwing diagnostic listener is isolated and counted; nothing a source or listener does throws out",
         "options lists every live option of every source whose factory declares them and whose api has getOptions",
         "setOption goes through the api's own setOptions",
+        "source(name) hands out the api added under that name, so a tool in the page acts through the api itself, never around it",
         "onTrace hears { source, trace } from every source whose api offers onTrace, the ones added later included",
         "a source's traces are followed only while someone listens, since a source may build them only then",
         "debug toggles are registered by name with a get and a set; setDebug never throws, a failing toggle is reported as debug",
@@ -565,6 +566,12 @@
             "params": "name, api",
             "doc": "register what an api offers under a name; returns the name",
             "returns": "string"
+          },
+          {
+            "name": "source",
+            "params": "name",
+            "doc": "a source's api by the name it was added under, for a tool in the page to act on",
+            "returns": "api | null"
           },
           {
             "name": "remove",
@@ -4767,7 +4774,7 @@
       "domain": "state",
       "is": "store is the reactive game-state store; holds flags/counters/values with change notifications",
       "owns": "the value map and per-key plus global subscriptions",
-      "contract": "createStore(options) -> { get, set, add, replace, has, keys, size, clear, subscribe, onChange, snapshot, restore, onReport, reports, dispose, data }",
+      "contract": "createStore(options) -> { get, set, add, replace, has, keys, size, clear, subscribe, onChange, onTrace, snapshot, restore, onReport, reports, dispose, data }",
       "returns": [],
       "invariants": [
         "a listener that throws is isolated, so the others still run, and reported as callback with its key",
@@ -4782,7 +4789,8 @@
         "clear notifies removals with value === undefined",
         "dispose clears data and listeners and is idempotent",
         "reactive game-state store over a Map; initial may be a plain object or a Map",
-        "subscribe(key, fn) receives (value, previous); subscribe(\"*\", fn) and onChange(fn) receive (key, value, previous)"
+        "subscribe(key, fn) receives (value, previous); subscribe(\"*\", fn) and onChange(fn) receive (key, value, previous)",
+        "onTrace(fn) hears { snapshot } at once, then { key, value, previous } per change, or { key, removed: true, previous }"
       ],
       "notes": [],
       "factory": {
@@ -4867,6 +4875,12 @@
             "name": "onChange",
             "params": "fn",
             "doc": "subscribe to every change",
+            "returns": "() => void"
+          },
+          {
+            "name": "onTrace",
+            "params": "fn",
+            "doc": "hear the whole store at once, then every change, for inspection tools",
             "returns": "() => void"
           },
           {

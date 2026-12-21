@@ -221,3 +221,14 @@ test("onTrace hears every source that traces, later ones too, and follows them o
   assert.equal(first.trace().tick, 1, "and the source stops building traces");
   monitor.dispose();
 });
+
+test("source(name) hands out the api added under that name, and null for any other", () => {
+  const monitor = createMonitor({ expose: false });
+  const api = { stats: () => ({}) };
+
+  monitor.add("thing", api);
+  assert.equal(monitor.source("thing"), api);
+  assert.equal(monitor.source("other"), null);
+  monitor.remove("thing");
+  assert.equal(monitor.source("thing"), null);
+});

@@ -102,3 +102,21 @@ test("subscribe rejects a non-function listener", () => {
   const store = createStore();
   assert.throws(() => store.subscribe("a", 1), TypeError);
 });
+
+test("onTrace hears the whole store at once, then every change and removal, and stops when let go", () => {
+  const store = createStore({ initial: { a: 1 } });
+  const heard = [];
+  const off = store.onTrace((t) => heard.push(t));
+
+  store.set("b", 2);
+  store.set("b", 2);
+  store.clear();
+  off();
+  store.set("c", 3);
+  assert.deepEqual(heard, [
+    { snapshot: { a: 1 } },
+    { key: "b", value: 2, previous: undefined },
+    { key: "a", removed: true, previous: 1 },
+    { key: "b", removed: true, previous: 2 },
+  ]);
+});
