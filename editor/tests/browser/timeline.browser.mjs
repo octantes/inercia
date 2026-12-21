@@ -66,6 +66,15 @@ test("a timeline is a card, opens beside the game, plays there only with its nee
     await page.evaluate(`${T}.querySelector('[data-x-play]').click()`);
     await page.waitFor(`${G}.fixture.store.get('act') === 2 && ${G}.fixture.store.get('fog') > 0`, { timeout: 10000 });
     await page.waitFor(`/playing in the game/.test(${T}.querySelector('[data-x-note]').textContent)`);
+
+    // the store inspector beside them shows the game's store live, and sets a value in it
+    const S = `${F}.querySelector('scv-inercia-store').shadowRoot`;
+    const row = (key) => `[...${S}.querySelectorAll('li')].find((li) => li.textContent.startsWith('${key}'))`;
+    await page.waitFor(`${row("act")}?.querySelector('input').value === '2'`, { timeout: 10000 });
+    await page.evaluate(`(() => { const s = ${S}; s.querySelector('[data-x-key]').value = 'mood'; s.querySelector('[data-x-value]').value = '[1, 2]';
+      s.querySelector('[data-x-set]').click(); })()`);
+    await page.waitFor(`JSON.stringify(${G}.fixture.store.get('mood')) === '[1,2]'`, { timeout: 10000 });
+    await page.waitFor(`${row("mood")}?.hasAttribute('data-x-fresh')`);
     await page.waitFor(`${G}.fixture.store.get('fog') === 1 && !${G}.fixture.timelines.playing('dusk')`, { timeout: 10000 });
 
     // scrubbing the ruler seeks the game: half way along, half the fog

@@ -26,6 +26,7 @@ export const CATALOG = [
     about: "the bar of a behaviour board: its nodes and wires kept as behaviours/<name>.json" },
   { source: "components/timeline.html", tag: "scv-inercia-timeline", title: "timeline",
     about: "one timeline: values eased over seconds and cued events, scrubbed and played in the game" },
+  { source: "components/store.html", tag: "scv-inercia-store", title: "store", about: "the running game's store, live: every key, set from here to test" },
   { source: "components/asset.html", tag: "scv-inercia-asset", title: "asset", about: "one asset of the project: seen or heard, where it came from, what uses it" },
   { source: "components/play.html", tag: "scv-inercia-play", title: "play", about: "the game from the project, reloading on change" },
   { source: "components/window.html", tag: "scv-inercia-window", title: "window", about: "a board of its own floating here: one behaviour or concern per window" },

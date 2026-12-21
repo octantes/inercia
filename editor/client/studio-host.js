@@ -153,7 +153,8 @@
   const timelineRec = async (id, name) => {
     const blank = await (await fetch("/scavenger/patchbay.html", { cache: "no-store" })).text();
     const items = `<scv-item style="left: 40px; top: 40px;" data-scv-id="timeline"><scv-inercia-timeline data-x-name="${name}"></scv-inercia-timeline></scv-item>`
-      + `<scv-item style="left: 40px; top: 520px;" data-scv-id="play"><scv-inercia-play></scv-inercia-play></scv-item>`;
+      + `<scv-item style="left: 40px; top: 520px;" data-scv-id="play"><scv-inercia-play></scv-inercia-play></scv-item>`
+      + `<scv-item style="left: 760px; top: 520px;" data-scv-id="store"><scv-inercia-store></scv-inercia-store></scv-item>`;
     const html = blank.replace(/(<scv-patchbay\b[^>]*>)/i, "$1" + items);
     const now = Date.now();
 
@@ -178,6 +179,7 @@
       at(720, 1100, "cameras", tool("cameras")),
       at(1400, 620, "characters", tool("placed")),
       at(1400, 40, "behaviours", `<scv-inercia-attached data-x-file="levels/${name}.json"></scv-inercia-attached>`),
+      at(1400, 1100, "store", "<scv-inercia-store></scv-inercia-store>"),
     ].join("");
     const html = blank.replace(/(<scv-patchbay\b[^>]*>)/i, "$1" + items);
     const now = Date.now();
@@ -223,6 +225,7 @@
       rig ? at(360, 40, "rig", `<scv-inercia-instance data-x-kind="rigs" data-x-name="${rig}" data-x-owner="${owner}"></scv-inercia-instance>`) : "",
       at(680, 40, "behaviours", `<scv-inercia-attached data-x-file="characters/${name}.json"></scv-inercia-attached>`),
       at(1000, 40, "play", `<scv-inercia-play data-x-character="${name}"${rig ? ` data-x-rig="${rig}"` : ""}></scv-inercia-play>`),
+      at(1700, 40, "store", "<scv-inercia-store></scv-inercia-store>"),
     ].join("");
     const html = blank.replace(/(<scv-patchbay\b[^>]*>)/i, "$1" + items);
     const now = Date.now();

@@ -14,6 +14,7 @@
 // what is posted is resolved through its extends chain, and the game applies it without a reload
 // an unsaved state broadcast on the session as "live" is posted too, so a drag arrives before the file
 // a timeline tool's asks go to the game as { editor: "timeline", id, action, t? }
+// a store inspector's "trace" and "store" broadcasts go to the game's probe as { editor: "trace" } and { editor: "store" }
 // the game's timeline-at and timeline-sources answers, from its frame and origin only, go back on the session
 // stopped means no frame at all: no gpu, no audio, nothing running
 // the frame emits "reloaded" out of the component each time it loads
@@ -84,7 +85,14 @@ export function mount({ root, host, emit, signal }) {
   signal.addEventListener("abort", offLive);
 
   // a timeline tool's ask, to the game: { editor: "timeline", id, action, t? }
-  const tell = (m) => { try { frame?.contentWindow?.postMessage({ ...m, editor: "timeline" }, "/"); } catch (e) { console.warn("[inercia] play", e); } };
+  const tell = (m, raw = null) => {
+    try { frame?.contentWindow?.postMessage(raw ?? { ...m, editor: "timeline" }, "/"); } catch (e) { console.warn("[inercia] play", e); }
+  };
+
+  // a store inspector's asks, to the game's probe: traces on, and a value set
+  const offProbe = [session.on("trace", () => frame && tell({}, { editor: "trace", on: true })),
+    session.on("store", (m) => frame && tell({}, { ...m, editor: "store" }))];
+  signal.addEventListener("abort", () => offProbe.forEach((off) => off()));
   const offTimeline = session.on("timeline", (m) => {
     if (frame) tell(m);
     else session.broadcast("timeline-at", { id: m?.id, time: null, playing: false, none: true });

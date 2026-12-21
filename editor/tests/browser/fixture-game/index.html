@@ -9,8 +9,10 @@ console.warn("fixture loaded " + level.rooms.length + " rooms from " + new URLSe
 </script>
 <script type="module">
 // timelines, as a game answers the timeline tool: loaded on demand, live files taken, asks answered from its own engine
-import { createTimelines, createStore } from "/inercia/index.js";
+import { createTimelines, createStore, createMonitor } from "/inercia/index.js";
 const store = createStore();
+// a monitor holds the store, as an orchestrator's does, so the studio's probe can follow it
+createMonitor().add("store", store);
 const timelines = createTimelines({ store, sources: { fixture: { glow: 0 } } });
 window.fixture = { store, timelines };
 const tell = (m) => parent.postMessage(m, location.origin);

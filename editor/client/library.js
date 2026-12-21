@@ -193,6 +193,22 @@ window.editorCatalog = [
     }
   },
   {
+    "id": "inercia-inercia-store",
+    "group": "components",
+    "section": "inercia",
+    "name": "inercia-store",
+    "title": "store",
+    "sub": "inercia · the running game's store, live: every key, set from here to test",
+    "family": "components:inercia-store",
+    "file": "inercia",
+    "source": "<!DOCTYPE html>\n<meta charset=\"utf-8\">\n<title>inercia-store</title>\n<template data-scv-comp=\"inercia-store\">\n<style>\n  :host { display: block; font: var(--fs-a, 12px)/1.45 var(--font-mono, monospace); color: var(--text-base, #AAABAC); }\n  .box { background: var(--background-sunk); border: 1px solid var(--border); border-radius: var(--corner-high, 8px); width: 360px; overflow: hidden; }\n  .bar, .foot { display: flex; gap: 6px; align-items: center; padding: 6px 8px; }\n  .bar { border-bottom: 1px solid var(--border); }\n  .bar b { margin-right: auto; }\n  .foot { border-top: 1px solid var(--border); }\n  .note { color: var(--text-dim); }\n  ul { list-style: none; margin: 0; padding: 4px 0; max-height: 420px; overflow-y: auto; }\n  li { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: center; padding: 2px 8px; }\n  li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n  li[data-x-fresh] span { color: #8AB6BB; }\n  li i { color: var(--text-dim); font-style: normal; }\n  input { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 2px 6px;\n    font: inherit; min-width: 0; }\n  button { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 2px 6px;\n    font: inherit; cursor: pointer; }\n  .empty { padding: 8px; color: var(--text-dim); }\n</style>\n<div class=\"box\">\n  <div class=\"bar\"><b>store</b><input data-x-filter placeholder=\"filter keys\"><span class=\"note\" data-x-note></span></div>\n  <ul data-x-list></ul>\n  <div class=\"foot\"><input data-x-key placeholder=\"key\" list=\"x-keys\"><input data-x-value placeholder=\"value, as json or text\">\n    <button data-x-set title=\"set this key in the running game\">set</button></div>\n  <datalist id=\"x-keys\" data-x-keys></datalist>\n</div>\n<script>\nimport('editor/components/store.js').then((m) => m.mount({ root, host, emit, signal }), (e) => console.warn('[inercia] store', e));\n</script>\n</template>\n",
+    "preview": {
+      "kind": "component",
+      "css": "\n  :host { display: block; font: var(--fs-a, 12px)/1.45 var(--font-mono, monospace); color: var(--text-base, #AAABAC); }\n  .box { background: var(--background-sunk); border: 1px solid var(--border); border-radius: var(--corner-high, 8px); width: 360px; overflow: hidden; }\n  .bar, .foot { display: flex; gap: 6px; align-items: center; padding: 6px 8px; }\n  .bar { border-bottom: 1px solid var(--border); }\n  .bar b { margin-right: auto; }\n  .foot { border-top: 1px solid var(--border); }\n  .note { color: var(--text-dim); }\n  ul { list-style: none; margin: 0; padding: 4px 0; max-height: 420px; overflow-y: auto; }\n  li { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: center; padding: 2px 8px; }\n  li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n  li[data-x-fresh] span { color: #8AB6BB; }\n  li i { color: var(--text-dim); font-style: normal; }\n  input { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 2px 6px;\n    font: inherit; min-width: 0; }\n  button { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 2px 6px;\n    font: inherit; cursor: pointer; }\n  .empty { padding: 8px; color: var(--text-dim); }\n",
+      "html": "<div class=\"box\">\n  <div class=\"bar\"><b>store</b><input data-x-filter placeholder=\"filter keys\"><span class=\"note\" data-x-note></span></div>\n  <ul data-x-list></ul>\n  <div class=\"foot\"><input data-x-key placeholder=\"key\" list=\"x-keys\"><input data-x-value placeholder=\"value, as json or text\">\n    <button data-x-set title=\"set this key in the running game\">set</button></div>\n  <datalist id=\"x-keys\" data-x-keys></datalist>\n</div>"
+    }
+  },
+  {
     "id": "inercia-inercia-asset",
     "group": "components",
     "section": "inercia",
