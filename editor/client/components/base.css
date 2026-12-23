@@ -1,0 +1,49 @@
+/* base is the look every editor tool shares, after pure-renderers' guidelines: greyscale, colour only for states, square, hairlines
+   owns the controls (24px targets, a 2px focus ring in the input colour), the data face, the states and the motion
+   a tool's own template imports it first and adds only its layout; everything reads the roles in editor/roles.css */
+@layer base {
+  :host { display: block; font-family: inherit; font-size: 12px; line-height: 1.45; color: var(--pure-ink); }
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden]:not([data-x-keeps-room]) { display: none !important; }
+  [hidden][data-x-keeps-room] { visibility: hidden; }
+
+  /* the tool's own frame: the ground, one hairline edge, square */
+  .box, .win { background: var(--pure-ground); border: 1px solid var(--pure-line); border-radius: 0; }
+  .bar, .foot { display: flex; gap: 6px; align-items: center; padding: 4px 8px; min-height: 32px; }
+  .bar { border-bottom: 1px solid var(--pure-line); }
+  .foot { border-top: 1px solid var(--pure-line); }
+
+  /* secondary text steps back */
+  .dim, .note, .doc, small, h4, h5 { color: var(--pure-dim); }
+  h4, h5 { font: inherit; font-weight: normal; margin: 8px 0 0; }
+
+  /* data: what a person wrote or a file holds, in the data face sized to the reading one */
+  input, select, textarea, output, code, .data { font-family: var(--pure-font-data); font-size-adjust: var(--pure-font-data-adjust); }
+
+  /* controls stand apart from the ground by their surface */
+  button, input, select, textarea { min-height: 24px; color: inherit; font-size: inherit; line-height: inherit; background: var(--pure-surface);
+    border: 1px solid var(--pure-line); border-radius: 0; padding: 2px 6px; margin: 0; }
+  button { padding: 0 8px; font-family: inherit; cursor: pointer; touch-action: manipulation; }
+  button:hover:not(:disabled), select:hover { background: var(--pure-hover); }
+  button:disabled { color: var(--pure-dim); cursor: default; }
+  button[aria-pressed="true"] { background: var(--pure-output-fill); border-color: var(--pure-output); color: var(--pure-output-on); }
+  textarea { resize: vertical; }
+  input[type="checkbox"] { min-height: 0; width: 16px; height: 16px; padding: 0; accent-color: var(--pure-input); }
+  input[type="range"] { padding: 0; background: none; border: 0; accent-color: var(--pure-input); }
+  input[type="color"] { padding: 0 2px; cursor: pointer; }
+  label:has(> input[type="checkbox"]) { display: inline-flex; gap: 6px; align-items: center; min-height: 24px; cursor: pointer; }
+
+  /* where the keyboard is: one ring in the input colour */
+  :focus-visible { outline: 2px solid var(--pure-focus); outline-offset: 1px; }
+  :focus:not(:focus-visible) { outline: none; }
+
+  /* states: colour lives here only */
+  .sel, [aria-selected="true"] { background: var(--pure-input-fill); }
+  .bad, [data-x-level="error"] { color: var(--pure-bad); }
+  .good { color: var(--pure-good); }
+  .on { color: var(--pure-output); }
+
+  /* motion: a little, quick, and none when asked */
+  button, input, select, textarea, li, .row { transition: background-color var(--x-quick), border-color var(--x-quick), color var(--x-quick); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+}

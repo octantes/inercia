@@ -342,6 +342,30 @@ export function mount({ root, host, emit, signal }) {
     paint(); write();
   }, { signal });
 
+  // the keyboard's drag: left and right move the selection a tenth of a second, a second with shift
+  box.addEventListener("keydown", (e) => {
+    if (!(e.key === "ArrowLeft" || e.key === "ArrowRight") || !sel || sel.kind === "track" || e.target !== box) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const track = data.tracks[sel.ti], by = (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 1 : 0.1);
+
+    // a time moved by the step, never before zero
+    const step = (t) => Math.max(0, Math.round((t + by) * 100) / 100);
+
+    if (sel.kind === "cue") track.cues[sel.ci].at = step(track.cues[sel.ci].at);
+    else if (sel.kind === "clip") track.clips[sel.ci].at = step(track.clips[sel.ci].at);
+    else {
+      const clip = track.clips[sel.ci], key = clip.keys[sel.ki];
+      key.t = Math.min(clip.length, step(key.t));
+      clip.keys.sort((a, b) => a.t - b.t);
+      sel.ki = clip.keys.indexOf(key);
+    }
+
+    paint(); write();
+  }, { signal });
+
   // delete the selection
   box.addEventListener("keydown", (e) => {
     if (!(e.key === "Delete" || e.key === "Backspace") || !sel || e.target !== box) return;

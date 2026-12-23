@@ -29,7 +29,7 @@ const SETTLE = 250;
 const GLOW = 300;
 
 // how a node that fired shows, once per page; an editor head part, never saved
-const STYLE = "scv-logic[data-x-fired] { filter: drop-shadow(0 0 5px #986C98) drop-shadow(0 0 2px #986C98); }";
+const STYLE = "scv-logic[data-x-fired] { filter: drop-shadow(0 0 5px var(--pure-output)) drop-shadow(0 0 2px var(--pure-output)); }";
 
 // the board's nodes as records fromBoard reads
 function recordsOf(pb) {
@@ -257,6 +257,15 @@ export function mount({ root, host, emit, signal }) {
 
   const offUsers = session.on("change", (c) => { if (/^(characters|levels)\//.test(c?.path ?? "")) whoRuns(); });
   signal.addEventListener("abort", offUsers);
+
+  // the title is a button to the keyboard too
+  title.tabIndex = 0;
+  title.setAttribute("role", "button");
+  title.addEventListener("keydown", (k) => {
+    if (k.target !== title || !(k.key === "Enter" || k.key === " ")) return;
+    k.preventDefault(); k.stopPropagation();
+    title.click();
+  }, { signal });
 
   // rename from the title: enter or leaving it renames, escape keeps the name
   title.addEventListener("click", () => {

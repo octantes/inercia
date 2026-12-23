@@ -1,15 +1,14 @@
 <!-- inercia world: the sun, the ambient light and the background, for every level -->
 <template data-scv-comp="inercia-world">
 <style>
-  :host { display: block; font: var(--fs-a, 12px)/1.45 var(--font-mono, monospace); color: var(--text-base, #AAABAC); }
-  .box { background: var(--background-sunk); border: 1px solid var(--border); border-radius: var(--corner-high, 8px); padding: 10px; width: 280px; display: grid;
-    gap: 7px; }
+  @import "/editor/components/base.css";
+  .box { padding: 10px; width: 280px; display: grid; gap: 7px; }
   label { display: grid; grid-template-columns: 82px 1fr 44px; gap: 6px; align-items: center; }
   label.pair { grid-template-columns: 82px 1fr; }
-  input[type=range] { width: 100%; accent-color: var(--input); }
-  input[type=color] { width: 100%; height: 22px; padding: 0; background: none; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); }
-  output { text-align: right; color: var(--text-dim); }
-  h4 { margin: 4px 0 0; font-weight: 600; color: var(--text-dim); }
+  input[type=range] { width: 100%; }
+  input[type=color] { width: 100%; }
+  output { text-align: right; color: var(--pure-dim); }
+  h4 { margin: 4px 0 0; }
   .head { display: flex; justify-content: space-between; }
 </style>
 <div class="box">

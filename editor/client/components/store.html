@@ -1,23 +1,16 @@
 <!-- inercia store: the running game's store, every key live, values set from here to test what needs them -->
 <template data-scv-comp="inercia-store">
 <style>
-  :host { display: block; font: var(--fs-a, 12px)/1.45 var(--font-mono, monospace); color: var(--text-base, #AAABAC); }
-  .box { background: var(--background-sunk); border: 1px solid var(--border); border-radius: var(--corner-high, 8px); width: 360px; overflow: hidden; }
-  .bar, .foot { display: flex; gap: 6px; align-items: center; padding: 6px 8px; }
-  .bar { border-bottom: 1px solid var(--border); }
+  @import "/editor/components/base.css";
+  .box { width: 360px; }
   .bar b { margin-right: auto; }
-  .foot { border-top: 1px solid var(--border); }
-  .note { color: var(--text-dim); }
   ul { list-style: none; margin: 0; padding: 4px 0; max-height: 420px; overflow-y: auto; }
-  li { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: center; padding: 2px 8px; }
-  li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  li[data-x-fresh] span { color: #8AB6BB; }
-  li i { color: var(--text-dim); font-style: normal; }
-  input { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 2px 6px;
-    font: inherit; min-width: 0; }
-  button { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 2px 6px;
-    font: inherit; cursor: pointer; }
-  .empty { padding: 8px; color: var(--text-dim); }
+  li { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: center; min-height: 28px; padding: 0 8px; }
+  li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--pure-font-data); font-size-adjust: var(--pure-font-data-adjust); }
+  li[data-x-fresh] span { color: var(--pure-input); }
+  li i { color: var(--pure-dim); font-style: normal; }
+  input { min-width: 0; }
+  .empty { padding: 8px; color: var(--pure-dim); }
 </style>
 <div class="box">
   <div class="bar"><b>store</b><input data-x-filter placeholder="filter keys"><span class="note" data-x-note></span></div>

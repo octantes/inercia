@@ -20,7 +20,10 @@
 // selecting emits the thing; the cameras tool also broadcasts "look" for the play tool
 
 import { session } from "editor/session.js";
-import { createPlan, snap, hex } from "editor/plan.js";
+import { createPlan, snap, hex, GRID } from "editor/plan.js";
+
+// the plan direction each arrow key moves a thing: x right, z down
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 // the plan direction a yaw faces -> [dx, dz]
 export const facing = (yaw) => [-Math.sin((yaw * Math.PI) / 180), -Math.cos((yaw * Math.PI) / 180)];
@@ -62,7 +65,7 @@ export const KINDS = {
       ctx.stroke(); ctx.setLineDash([]);
       ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2);
       ctx.fillStyle = hex(e.color); ctx.fill();
-      ctx.lineWidth = sel ? 3 : 1.5; ctx.strokeStyle = sel ? c.input : "#100F0F"; ctx.stroke();
+      ctx.lineWidth = sel ? 3 : 1.5; ctx.strokeStyle = sel ? c.input : c.ground; ctx.stroke();
     },
   },
   cameras: {
@@ -109,7 +112,7 @@ export const KINDS = {
       const ctx = p.ctx, [x, y] = p.toPx([e.position[0], e.position[2]]), s = Math.max(p.view.scale, 8 / Math.max(0.05, Math.min(e.size[0], e.size[2])));
       ctx.save(); ctx.translate(x, y); ctx.rotate((-e.yaw * Math.PI) / 180);
       ctx.fillStyle = hex(e.color) + "cc"; ctx.fillRect((-e.size[0] / 2) * s, (-e.size[2] / 2) * s, e.size[0] * s, e.size[2] * s);
-      ctx.lineWidth = sel ? 3 : 1; ctx.strokeStyle = sel ? c.input : "rgba(0,0,0,0.6)";
+      ctx.lineWidth = sel ? 3 : 1; ctx.strokeStyle = sel ? c.input : c.alpha(c.ground, 0.6);
       ctx.strokeRect((-e.size[0] / 2) * s, (-e.size[2] / 2) * s, e.size[0] * s, e.size[2] * s);
       ctx.restore();
     },
@@ -129,10 +132,10 @@ export const KINDS = {
       const [x, y] = p.toPx([e.position[0], e.position[2]]), ctx = p.ctx, [dx, dz] = facing(e.yaw ?? 0);
       const r = Math.max(6, 0.3 * p.view.scale);
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fillStyle = c.output + "aa"; ctx.fill();
-      ctx.lineWidth = sel ? 3 : 1.5; ctx.strokeStyle = sel ? c.input : "#100F0F"; ctx.stroke();
+      ctx.fillStyle = c.alpha(c.output, 0.65); ctx.fill();
+      ctx.lineWidth = sel ? 3 : 1.5; ctx.strokeStyle = sel ? c.input : c.ground; ctx.stroke();
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dx * r * 1.8, y + dz * r * 1.8); ctx.strokeStyle = c.output; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = c.ink ?? "#AAABAC"; ctx.font = "11px monospace"; ctx.fillText(e.id, x + r + 4, y - r);
+      ctx.fillStyle = c.ink; ctx.font = c.font; ctx.fillText(e.id, x + r + 4, y - r);
     },
   },
   triggers: {
@@ -151,7 +154,7 @@ export const KINDS = {
     draw(p, e, c, sel) {
       const ctx = p.ctx, [x, y] = p.toPx([e.position[0], e.position[2]]), s = p.view.scale;
       ctx.save(); ctx.setLineDash([5, 4]);
-      ctx.fillStyle = "rgba(138,182,187,0.14)"; ctx.fillRect(x - (e.size[0] / 2) * s, y - (e.size[2] / 2) * s, e.size[0] * s, e.size[2] * s);
+      ctx.fillStyle = c.alpha(c.input, 0.14); ctx.fillRect(x - (e.size[0] / 2) * s, y - (e.size[2] / 2) * s, e.size[0] * s, e.size[2] * s);
       ctx.lineWidth = sel ? 2.5 : 1.25; ctx.strokeStyle = sel ? c.output : c.input;
       ctx.strokeRect(x - (e.size[0] / 2) * s, y - (e.size[2] / 2) * s, e.size[0] * s, e.size[2] * s);
       ctx.restore();
@@ -257,7 +260,7 @@ export function mount({ root, host, emit, signal }, kindName) {
       }
     }
 
-    plan.ctx.font = c.font; plan.ctx.textAlign = "center"; plan.ctx.fillStyle = "rgba(170,171,172,0.75)";
+    plan.ctx.font = c.font; plan.ctx.textAlign = "center"; plan.ctx.fillStyle = c.alpha(c.ink, 0.75);
 
     for (const e of items) { const [x, y] = plan.toPx([e.position[0], e.position[2]]); plan.ctx.fillText(e.id, x, y - 12); }
 
@@ -432,6 +435,20 @@ export function mount({ root, host, emit, signal }, kindName) {
       commit(JSON.parse(from.pop()), { record: false });
     } else if (e.key === "Delete" || e.key === "Backspace") remove();
     else if (e.key === "Escape") select(-1);
+    else if ((e.key === "[" || e.key === "]") && items.length) select((selected + (e.key === "]" ? 1 : items.length)) % items.length);
+    else if (ARROWS[e.key] && items[selected]) {
+      // the keyboard's drag: a grid step, a metre with shift
+      e.preventDefault();
+      const next = copy(), [dx, dz] = ARROWS[e.key], step = e.shiftKey ? 1 : GRID;
+      next[selected].position[0] = snap(next[selected].position[0] + dx * step);
+      next[selected].position[2] = snap(next[selected].position[2] + dz * step);
+      commit(next);
+    } else if ((e.key === "q" || e.key === "e") && items[selected] && kind.aims(items[selected])) {
+      // the keyboard's aim: fifteen degrees a press, q to the left
+      const next = copy();
+      next[selected].yaw = ((next[selected].yaw ?? 0) + (e.key === "q" ? 15 : -15) + 540) % 360 - 180;
+      commit(next);
+    }
   }, { signal });
 
   fileInput.addEventListener("keydown", (e) => e.stopPropagation(), { signal });

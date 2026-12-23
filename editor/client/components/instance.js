@@ -63,22 +63,89 @@ export function mount({ root, host, emit, signal }) {
 
   // the rows with the resolved values: own, inherited (dim, with their base), or the engine's default (dimmer)
   const paint = () => {
+    const had = feel.contains(root.activeElement);
+
     feel.replaceChildren(...groups.flatMap((g) => [...(g ? [Object.assign(document.createElement("h4"), { textContent: g })] : []),
       ...rows.filter((r) => (r.o.group ?? "") === g).map(({ key, label, o }) => {
       const row = document.createElement("div");
-      row.className = "row"; row.dataset.xKey = key; row.title = o.doc;
+      row.className = "row"; row.dataset.xKey = key; row.title = o.doc; row.tabIndex = -1; row.setAttribute("role", "slider");
       const own = at(data?.[kind.part], key), v = at(resolved?.[kind.part], key) ?? own;
       const base = from.get(key.split(".")[0]);
       if (!Number.isFinite(v)) row.dataset.xOff = "";
       else if (!Number.isFinite(own)) { row.dataset.xInherited = base ?? ""; row.title += " (from " + base + ")"; }
-      row.innerHTML = "<b></b><span></span>";
-      row.firstChild.textContent = label;
       const d = at(defaults, key);
       const unit = o.unit ? " " + o.unit : "";
-      row.lastChild.textContent = Number.isFinite(v) ? show(v) + unit + (Number.isFinite(own) ? "" : " ↑") : Number.isFinite(d) ? show(d) + unit : "auto";
+      const text = Number.isFinite(v) ? show(v) + unit + (Number.isFinite(own) ? "" : " ↑") : Number.isFinite(d) ? show(d) + unit : "auto";
+      row.append(Object.assign(document.createElement("b"), { textContent: label }), Object.assign(document.createElement("span"), { textContent: text }));
+      row.setAttribute("aria-label", label);
+      row.setAttribute("aria-valuemin", o.min); row.setAttribute("aria-valuemax", o.max);
+      if (Number.isFinite(v ?? d)) row.setAttribute("aria-valuenow", v ?? d);
+      row.setAttribute("aria-valuetext", text);
       return row;
     })]));
+
+    // the rows are one tab stop: the one the keyboard was on, else the first, focused again when it had the focus
+    const all = [...feel.querySelectorAll(".row")], mine = all.find((r) => r.dataset.xKey === focusKey) ?? all[0];
+    mine?.setAttribute("tabindex", "0");
+    if (had) mine?.focus({ preventScroll: true });
   };
+
+  let focusKey = null;
+
+  // one value written: the file, the row, the game
+  const setValue = (row, next) => {
+    const key = row.dataset.xKey, [k, axis] = key.split("."), o = factory.manifest.options[k];
+    const part = { ...data?.[kind.part] };
+
+    if (axis == null) part[k] = next;
+    else { const vec = [...(at(resolved?.[kind.part], k) ?? defaults[k] ?? [0, 0, 0])]; vec[+axis] = next; part[k] = vec; }
+
+    data = { version: 1, kind: kind.kind, ...data, [kind.part]: part };
+    resolved = { ...resolved, [kind.part]: { ...resolved?.[kind.part], [k]: part[k] } };
+    row.removeAttribute("data-x-off"); row.removeAttribute("data-x-inherited");
+    row.lastChild.textContent = show(next) + (o.unit ? " " + o.unit : "");
+    row.setAttribute("aria-valuenow", next); row.setAttribute("aria-valuetext", row.lastChild.textContent);
+    file.write(data);
+    tell();
+  };
+
+  // where a row's value starts from, and how finely it moves
+  const startOf = (row) => {
+    const key = row.dataset.xKey, o = factory.manifest.options[key.split(".")[0]];
+    const current = at(resolved?.[kind.part], key) ?? at(data?.[kind.part], key) ?? at(defaults, key);
+    return { o, start: Number.isFinite(current) ? current : (o.min + o.max) / 2, decimals: Math.max(0, -Math.floor(Math.log10(o.step))) };
+  };
+
+  // the keyboard: up and down move between rows, left and right step (ten with shift), home and end its range
+  feel.addEventListener("keydown", (e) => {
+    const row = e.target.closest?.(".row");
+    if (!row) return;
+
+    e.stopPropagation();
+    const rowsNow = [...feel.querySelectorAll(".row")], i = rowsNow.indexOf(row);
+
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      const to = rowsNow[Math.max(0, Math.min(rowsNow.length - 1, i + (e.key === "ArrowUp" ? -1 : 1)))];
+      row.tabIndex = -1; to.tabIndex = 0; to.focus(); focusKey = to.dataset.xKey;
+      return;
+    }
+
+    const { o, start, decimals } = startOf(row);
+    const by = { ArrowLeft: -1, ArrowRight: 1, PageDown: -10, PageUp: 10 }[e.key];
+
+    let next = null;
+
+    if (by != null) next = start + by * (e.shiftKey ? 10 : 1) * o.step;
+    else if (e.key === "Home") next = o.min;
+    else if (e.key === "End") next = o.max;
+    if (next == null) return;
+
+    e.preventDefault();
+    setValue(row, +Math.min(o.max, Math.max(o.min, next)).toFixed(decimals + 1));
+    emit(data);
+  }, { signal });
+  feel.addEventListener("focusin", (e) => { const row = e.target.closest?.(".row"); if (row) focusKey = row.dataset.xKey; }, { signal });
 
   // read the file and its chain again, then show it and tell the game
   const refresh = async () => {
@@ -101,29 +168,12 @@ export function mount({ root, host, emit, signal }) {
 
     e.preventDefault(); e.stopPropagation();
     row.setPointerCapture(e.pointerId);
+    row.focus({ preventScroll: true });
 
-    const key = row.dataset.xKey, x0 = e.clientX, [k, axis] = key.split(".");
-    const o = factory.manifest.options[k];
-    const current = at(resolved?.[kind.part], key) ?? at(data?.[kind.part], key) ?? at(defaults, key);
-    const start = Number.isFinite(current) ? current : (o.min + o.max) / 2;   // an "auto" value starts mid-range
-    const decimals = Math.max(0, -Math.floor(Math.log10(o.step)));
+    const x0 = e.clientX, { o, start, decimals } = startOf(row);   // an "auto" value starts mid-range
 
     // one move of the drag: write and tell
-    const move = (m) => {
-      const raw = start + Math.round((m.clientX - x0) / PX_PER_STEP) * o.step;
-      const next = +Math.min(o.max, Math.max(o.min, raw)).toFixed(decimals + 1);
-      const part = { ...data?.[kind.part] };
-
-      if (axis == null) part[k] = next;
-      else { const vec = [...(at(resolved?.[kind.part], k) ?? defaults[k] ?? [0, 0, 0])]; vec[+axis] = next; part[k] = vec; }
-
-      data = { version: 1, kind: kind.kind, ...data, [kind.part]: part };
-      resolved = { ...resolved, [kind.part]: { ...resolved?.[kind.part], [k]: part[k] } };
-      row.removeAttribute("data-x-off"); row.removeAttribute("data-x-inherited");
-      row.lastChild.textContent = show(next) + (o.unit ? " " + o.unit : "");
-      file.write(data);
-      tell();
-    };
+    const move = (m) => setValue(row, +Math.min(o.max, Math.max(o.min, start + Math.round((m.clientX - x0) / PX_PER_STEP) * o.step)).toFixed(decimals + 1));
 
     // the drag ended
     const up = () => { row.removeEventListener("pointermove", move); row.removeEventListener("pointerup", up); emit(data); };

@@ -258,6 +258,15 @@ export function mount({ root, host, emit, pulse, isPulse, signal }) {
   }, { signal });
   fold.addEventListener("click", (e) => { e.stopPropagation(); host.toggleAttribute("data-x-folded"); }, { signal });
 
+  // to the keyboard the title is a button: enter or f2 renames it
+  title.tabIndex = 0;
+  title.setAttribute("role", "button");
+  title.addEventListener("keydown", (k) => {
+    if (k.target !== title || !(k.key === "Enter" || k.key === "F2")) return;
+    k.preventDefault(); k.stopPropagation();
+    title.dispatchEvent(new MouseEvent("dblclick"));
+  }, { signal });
+
   // rename on double-click: the window's title is also its board's title
   title.addEventListener("dblclick", (e) => {
     e.stopPropagation();

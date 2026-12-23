@@ -1,0 +1,31 @@
+/* roles is the editor's theme: pure-renderers' role tokens, so every tool colours by what a thing does, never by a palette's name
+   owns the dark values the tools read until the new palette is confirmed; mirrors pure-renderers core/theme.css (dark) at 9a1b85a
+   injected into every board's head with the editor's other parts, and stripped on save */
+:root {
+  color-scheme: dark;
+  --pure-ground: #100F0F;
+  --pure-surface: #1A1C1C;
+  --pure-ink: #AAABAC;
+  --pure-dim: #868788;
+  --pure-line: #3C3C3C;
+  --pure-edge: #AAABAC;
+  --pure-hover: #262728;
+  --pure-input: #8AB6BB;
+  --pure-output: #A174A1;
+  --pure-good: #6FAC67;
+  --pure-bad: #B4726C;
+  --pure-input-fill: #39444A;
+  --pure-output-fill: #20191F;
+  --pure-good-fill: #273A29;
+  --pure-bad-fill: #26191A;
+  --pure-input-on: #8AB6BB;
+  --pure-output-on: #A174A1;
+  --pure-good-on: #6FAC67;
+  --pure-bad-on: #B4726C;
+  --pure-focus: var(--pure-input);
+  --pure-font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Monaco, 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', 'Liberation Mono',
+    'Noto Sans Mono', monospace;
+  --pure-font-data: var(--pure-font-mono);
+  --pure-font-data-adjust: ex-height 0.53;
+  --x-quick: 100ms cubic-bezier(0.2, 0, 0, 1);
+}

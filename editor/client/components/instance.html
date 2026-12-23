@@ -1,20 +1,19 @@
 <!-- inercia instance: one instance file's live options (a character's feel, a rig's framing...), tuned while playing the game -->
 <template data-scv-comp="inercia-instance">
 <style>
-  :host { display: block; font: var(--fs-a, 12px)/1.45 var(--font-mono, monospace); color: var(--text-base, #AAABAC); }
-  .box { background: #100F0F; border: 1px solid var(--border); border-radius: var(--corner-high, 8px); overflow: hidden; width: 300px; }
-  .bar { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--border);
-    background: var(--background-sunk); }
-  .bar span { flex: 1; color: var(--text-dim); }
-  button { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 3px 8px;
-    font: inherit; cursor: pointer; }
+  @import "/editor/components/base.css";
+  .box { width: 300px; }
+  .bar span { flex: 1; min-width: 0; color: var(--pure-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .feel { padding: 6px 0; overflow: auto; max-height: 540px; }
-  .row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 10px; cursor: ew-resize; user-select: none; touch-action: none; }
-  .row:hover { background: var(--background-raised); }
-  .row b { font-weight: normal; color: var(--text-dim); }
-  .row[data-x-off] { opacity: .5; }
-  .feel h4 { margin: 8px 10px 2px; font: inherit; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-faint); }
-  .row[data-x-inherited] span { color: var(--text-dim); }
+  .row { display: flex; justify-content: space-between; gap: 8px; min-height: 24px; align-items: center; padding: 0 10px; cursor: ew-resize; user-select: none;
+    touch-action: none; }
+  .row:hover { background: var(--pure-hover); }
+  .row:focus-visible { outline-offset: -2px; }
+  .row b { font-weight: normal; color: var(--pure-dim); }
+  .row span { font-family: var(--pure-font-data); font-size-adjust: var(--pure-font-data-adjust); }
+  .row[data-x-off] span, .row[data-x-off] b { color: var(--pure-line); }
+  .feel h4 { margin: 8px 10px 2px; }
+  .row[data-x-inherited] span { color: var(--pure-dim); }
 </style>
 <div class="box">
   <div class="bar">

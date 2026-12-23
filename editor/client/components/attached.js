@@ -62,8 +62,10 @@ export function mount({ root, host, emit, signal }) {
 
       if (!all.includes(n)) { li.dataset.xMissing = ""; li.title = "behaviours/" + n + ".json does not exist"; }
 
-      const b = Object.assign(document.createElement("b"), { textContent: n, title: "open its board" });
+      const b = Object.assign(document.createElement("b"), { textContent: n, title: "open its board", tabIndex: 0 });
+      b.setAttribute("role", "button");
       b.addEventListener("click", () => open(n));
+      b.addEventListener("keydown", (k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); k.stopPropagation(); open(n); } });
 
       const x = Object.assign(document.createElement("button"), { textContent: "×", title: "take it off this list; the behaviour stays" });
       x.addEventListener("click", () => put(listed().filter((m) => m !== n)));

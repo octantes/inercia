@@ -272,16 +272,59 @@
     return { id, title: name + " (" + kindId + ")", kind: "board", blob: new Blob([html], { type: "text/html" }), created: now, updated: now };
   };
 
+  // a thumbnail's svg as an image url, its {role} marks given the editor's role colours as they are now -> data url
+  const svgUrl = (svg) => {
+    const css = getComputedStyle(document.documentElement);
+
+    // one role colour, a system colour behind it
+    const role = (name, fallback) => css.getPropertyValue("--pure-" + name).trim() || fallback;
+    const colours = { surface: role("surface", "Canvas"), input: role("input", "Highlight"), output: role("output", "Mark"), ink: role("ink", "CanvasText") };
+    return "data:image/svg+xml," + encodeURIComponent(svg.replace(/\{(surface|input|output|ink)\}/g, (m, k) => colours[k]));
+  };
+
+  // one element with a class and its text -> element
+  const el = (tag, className, textContent) => Object.assign(document.createElement(tag), className ? { className } : {}, textContent != null ? { textContent } : {});
+
+  // a shelf card's face, as scavenger's own cards are built: a thumbnail, a title and a line under it -> { img, title, sub }
+  const cardFace = (card, text = {}) => {
+    const img = Object.assign(document.createElement("img"), { alt: "" }), title = el("div", "board-title", text.title), sub = el("div", "board-sub", text.sub);
+    const thumb = el("div", "board-thumb"), meta = el("div", "board-meta");
+    thumb.append(img); meta.append(title, sub);
+    card.replaceChildren(thumb, meta);
+    return { img, title, sub };
+  };
+
+  // the network button a kind's card carries: three linked dots -> button
+  const networkButton = () => {
+    const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true");
+
+    for (const [cx, cy] of [[6, 7], [6, 17], [18, 12]]) {
+      const c = document.createElementNS(ns, "circle");
+      c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", 2);
+      svg.append(c);
+    }
+
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", "M8 7.5l8 3.5M8 16.5l8-3.5");
+    svg.append(path);
+
+    const button = Object.assign(el("button", "btn"), { type: "button", title: "network" });
+    button.dataset.action = "network"; button.setAttribute("aria-label", "network");
+    button.append(svg);
+    return button;
+  };
+
   // a character's body as a card thumbnail: its capsule at its own height and radius, in the board placeholder's frame
   const bodyThumb = (c) => {
     const h = Number.isFinite(c?.controller?.height) ? c.controller.height : 1.75, r = Number.isFinite(c?.controller?.radius) ? c.controller.radius : 0.3;
     const k = 100 / 2.2, ph = h * k, pw = r * 2 * k, x = 120 - pw / 2, y = 128 - ph;
 
-    return "data:image/svg+xml,"
-      + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 240 150"><rect width="240" height="150" fill="#1B1C1C"/>'
-      + '<rect x="20.5" y="15.5" width="199" height="119" rx="4" fill="none" stroke="#8AB6BB" stroke-opacity=".35"/>'
-      + '<line x1="40" y1="128" x2="200" y2="128" stroke="#AAABAC" stroke-opacity=".25"/>'
-      + '<rect x="' + x + '" y="' + y + '" width="' + pw + '" height="' + ph + '" rx="' + pw / 2 + '" fill="none" stroke="#986C98" stroke-width="1.5"/></svg>');
+    return svgUrl(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 240 150"><rect width="240" height="150" fill="{surface}"/>'
+      + '<rect x="20.5" y="15.5" width="199" height="119" fill="none" stroke="{input}" stroke-opacity=".35"/>'
+      + '<line x1="40" y1="128" x2="200" y2="128" stroke="{ink}" stroke-opacity=".25"/>'
+      + '<rect x="' + x + '" y="' + y + '" width="' + pw + '" height="' + ph + '" rx="' + pw / 2 + '" fill="none" stroke="{output}" stroke-width="1.5"/></svg>');
   };
 
   // a rig as a card thumbnail, from the side: the body, the first-person eye, the boom to the third-person camera
@@ -291,14 +334,14 @@
     const o3 = Array.isArray(r?.rig?.offset3rd) ? r.rig.offset3rd : [0, 2, 4];
     const ey = ground - eye * k, cx = bodyX + o3[2] * k, cy = ey - o3[1] * k;
 
-    return "data:image/svg+xml,"
-      + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 240 150"><rect width="240" height="150" fill="#1B1C1C"/>'
-      + '<rect x="20.5" y="15.5" width="199" height="119" rx="4" fill="none" stroke="#8AB6BB" stroke-opacity=".35"/>'
-      + '<line x1="40" y1="128" x2="200" y2="128" stroke="#AAABAC" stroke-opacity=".25"/>'
+    return svgUrl(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 240 150"><rect width="240" height="150" fill="{surface}"/>'
+      + '<rect x="20.5" y="15.5" width="199" height="119" fill="none" stroke="{input}" stroke-opacity=".35"/>'
+      + '<line x1="40" y1="128" x2="200" y2="128" stroke="{ink}" stroke-opacity=".25"/>'
       + '<rect x="' + (bodyX - 0.3 * k) + '" y="' + (ground - h * k) + '" width="' + 0.6 * k + '" height="' + h * k + '" rx="' + 0.3 * k + '" fill="none" '
-      + 'stroke="#AAABAC" stroke-opacity=".45"/><line x1="' + bodyX + '" y1="' + ey + '" x2="' + cx + '" y2="' + cy + '" stroke="#986C98" stroke-dasharray="3 3"/>'
-      + '<circle cx="' + bodyX + '" cy="' + ey + '" r="2.5" fill="#8AB6BB"/>'
-      + '<circle cx="' + cx + '" cy="' + cy + '" r="4" fill="none" stroke="#986C98" stroke-width="1.5"/></svg>');
+      + 'stroke="{ink}" stroke-opacity=".45"/><line x1="' + bodyX + '" y1="' + ey + '" x2="' + cx + '" y2="' + cy + '" stroke="{output}" stroke-dasharray="3 3"/>'
+      + '<circle cx="' + bodyX + '" cy="' + ey + '" r="2.5" fill="{input}"/>'
+      + '<circle cx="' + cx + '" cy="' + cy + '" r="4" fill="none" stroke="{output}" stroke-width="1.5"/></svg>');
   };
 
   // a level's rooms, drawn from above
@@ -310,10 +353,10 @@
     const k = Math.min(200 / Math.max(x1 - x0, 1e-3), 110 / Math.max(z1 - z0, 1e-3));
     const ox = 120 - ((x0 + x1) / 2) * k, oz = 75 - ((z0 + z1) / 2) * k;
     const paths = rooms.map((r) => '<path d="M' + r.points.map((p) => (ox + p[0] * k).toFixed(1) + " " + (oz + p[1] * k).toFixed(1)).join("L")
-      + 'Z" fill="#8AB6BB" fill-opacity=".12" stroke="#8AB6BB" stroke-opacity=".7"/>').join("");
+      + 'Z" fill="{input}" fill-opacity=".12" stroke="{input}" stroke-opacity=".7"/>').join("");
 
-    return "data:image/svg+xml,"
-      + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 240 150"><rect width="240" height="150" fill="#1B1C1C"/>'
+    return svgUrl(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 240 150"><rect width="240" height="150" fill="{surface}"/>'
       + paths + "</svg>");
   };
 
@@ -325,13 +368,13 @@
     const marks = tracks.map((tr, i) => {
       const y = 20 + i * h;
       return (tr.clips ?? []).map((c) => `<rect x="${x(c.at)}" y="${y + 2}" width="${Math.max(2, x(c.at + c.length) - x(c.at))}" height="${h - 4}" rx="2"`
-        + ` fill="#986C98" fill-opacity=".45" stroke="#986C98"/>`).join("")
-        + (tr.cues ?? []).map((c) => `<line x1="${x(c.at)}" x2="${x(c.at)}" y1="${y + 2}" y2="${y + h - 2}" stroke="#8AB6BB" stroke-width="2"/>`).join("");
+        + ` fill="{output}" fill-opacity=".45" stroke="{output}"/>`).join("")
+        + (tr.cues ?? []).map((c) => `<line x1="${x(c.at)}" x2="${x(c.at)}" y1="${y + 2}" y2="${y + h - 2}" stroke="{input}" stroke-width="2"/>`).join("");
     }).join("");
 
-    return "data:image/svg+xml,"
-      + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 240 150"><rect width="240" height="150" fill="#1B1C1C"/>'
-      + `<line x1="${x(t?.length ?? 1)}" x2="${x(t?.length ?? 1)}" y1="14" y2="136" stroke="#D8DADE" stroke-opacity=".4"/>` + marks + "</svg>");
+    return svgUrl(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 240 150"><rect width="240" height="150" fill="{surface}"/>'
+      + `<line x1="${x(t?.length ?? 1)}" x2="${x(t?.length ?? 1)}" y1="14" y2="136" stroke="{ink}" stroke-opacity=".4"/>` + marks + "</svg>");
   };
 
   // a behaviour as a card thumbnail: its nodes where they sit on the board, its wires between them
@@ -343,12 +386,12 @@
     const lines = (Array.isArray(b?.wires) ? b.wires : []).filter((w2) => at.has(w2.from?.[0]) && at.has(w2.to?.[0]))
       .map((w2) => {
         const [a, c] = [at.get(w2.from[0]), at.get(w2.to[0])];
-        return `<line x1="${a[0]}" y1="${a[1]}" x2="${c[0]}" y2="${c[1]}" stroke="#8AB6BB" stroke-opacity=".5"/>`;
+        return `<line x1="${a[0]}" y1="${a[1]}" x2="${c[0]}" y2="${c[1]}" stroke="{input}" stroke-opacity=".5"/>`;
       }).join("");
-    const dots = [...at.values()].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="none" stroke="#986C98"/>`).join("");
+    const dots = [...at.values()].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="none" stroke="{output}"/>`).join("");
 
-    return "data:image/svg+xml,"
-      + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 240 150"><rect width="240" height="150" fill="#1B1C1C"/>'
+    return svgUrl(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 240 150"><rect width="240" height="150" fill="{surface}"/>'
       + lines + dots + "</svg>");
   };
 
@@ -376,10 +419,9 @@
     const card = document.createElement("article");
     card.className = "board-card"; card.tabIndex = 0; card.dataset.id = "new/" + kind.id;
     card.setAttribute("role", "button"); card.setAttribute("aria-label", "new " + (kind.noun ?? kind.create.kind));
-    card.innerHTML = '<div class="board-thumb"><img alt=""></div><div class="board-meta"><div class="board-title"></div><div class="board-sub"></div></div>';
-    card.querySelector("img").src = "data:image/svg+xml,"
-      + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 240 150"><rect width="240" height="150" fill="#1B1C1C"/>'
-      + '<path d="M120 60v30M105 75h30" stroke="#8AB6BB" stroke-opacity=".6"/></svg>');
+    cardFace(card).img.src = svgUrl(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 240 150"><rect width="240" height="150" fill="{surface}"/>'
+      + '<path d="M120 60v30M105 75h30" stroke="{input}" stroke-opacity=".6"/></svg>');
     card.querySelector(".board-title").textContent = "new " + (kind.noun ?? kind.create.kind);
     card.querySelector(".board-sub").textContent = "click to make one, then click its name to rename it";
 
@@ -406,7 +448,7 @@
       if (title.querySelector("input")) return;
 
       const input = Object.assign(document.createElement("input"), { value: name, spellcheck: false });
-      input.style.cssText = "background: none; border: 0; border-bottom: 1px solid #8AB6BB; padding: 0; font: inherit; color: inherit; width: 100%; outline: none;";
+      input.className = "x-rename";
       title.replaceChildren(input);
       input.focus(); input.select();
 
@@ -452,11 +494,11 @@
   const bytesText = (n) => (n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " kB" : (n / 1048576).toFixed(1) + " MB");
 
   // a card thumbnail for an asset that is not a picture: its extension, and a wave for sound
-  const fileThumb = (ext, sound) => "data:image/svg+xml,"
-    + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 240 150"><rect width="240" height="150" fill="#1B1C1C"/>'
-    + (sound ? '<path d="M60 75h10l6-18 8 36 8-48 8 54 8-30 6 12 6-6h60" fill="none" stroke="#986C98" stroke-opacity=".8"/>'
-      : '<rect x="96" y="40" width="48" height="64" rx="4" fill="none" stroke="#8AB6BB" stroke-opacity=".6"/>')
-    + '<text x="120" y="130" text-anchor="middle" font-family="monospace" font-size="12" fill="#AAABAC">' + ext + "</text></svg>");
+  const fileThumb = (ext, sound) => svgUrl(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 240 150"><rect width="240" height="150" fill="{surface}"/>'
+    + (sound ? '<path d="M60 75h10l6-18 8 36 8-48 8 54 8-30 6 12 6-6h60" fill="none" stroke="{output}" stroke-opacity=".8"/>'
+      : '<rect x="96" y="40" width="48" height="64" fill="none" stroke="{input}" stroke-opacity=".6"/>')
+    + '<text x="120" y="130" text-anchor="middle" font-family="monospace" font-size="12" fill="{ink}">' + ext + "</text></svg>");
 
   // import dropped or picked files into the project, each into its section by extension, with its provenance -> [path]
   const importFiles = async (list) => {
@@ -479,11 +521,14 @@
     const card = document.createElement("article");
     card.className = "board-card"; card.tabIndex = 0; card.dataset.id = "import/" + section.id;
     card.setAttribute("role", "button"); card.setAttribute("aria-label", "import " + section.id);
-    card.innerHTML = '<div class="board-thumb"><img alt=""></div><div class="board-meta"><div class="board-title">import</div>'
-      + '<div class="board-sub">click to pick files, or drop them here</div></div><input type="file" multiple hidden>';
-    card.querySelector("img").src = "data:image/svg+xml,"
-      + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 240 150"><rect width="240" height="150" fill="#1B1C1C"/>'
-      + '<path d="M120 55v40M104 79l16 16 16-16M96 104h48" fill="none" stroke="#8AB6BB" stroke-opacity=".6"/></svg>');
+
+    const face = cardFace(card, { title: "import", sub: "click to pick files, or drop them here" });
+
+    card.append(Object.assign(document.createElement("input"), { type: "file", multiple: true, hidden: true }));
+
+    face.img.src = svgUrl(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 240 150"><rect width="240" height="150" fill="{surface}"/>'
+      + '<path d="M120 55v40M104 79l16 16 16-16M96 104h48" fill="none" stroke="{input}" stroke-opacity=".6"/></svg>');
     const input = card.querySelector("input");
 
     // bring files in, then say where they went
@@ -505,14 +550,14 @@
     card.addEventListener("dragover", (e) => { if ([...e.dataTransfer.types].includes("Files")) {
       e.preventDefault();
       e.stopPropagation();
-      card.style.outline = "1px dashed #8AB6BB";
+      card.classList.add("x-drop");
     } });
-    card.addEventListener("dragleave", () => { card.style.outline = ""; });
+    card.addEventListener("dragleave", () => { card.classList.remove("x-drop"); });
     card.addEventListener("drop", (e) => {
       if (!e.dataTransfer.files.length) return;
       e.preventDefault();
       e.stopPropagation();
-      card.style.outline = "";
+      card.classList.remove("x-drop");
       take(e.dataTransfer.files);
     });
 
@@ -553,13 +598,13 @@
         const open = () => { location.hash = "#board/instance/assets/" + encodeURIComponent(f.path.slice(7).replaceAll("/", "~")); };
         card.addEventListener("click", open);
         card.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
-        card.innerHTML = '<div class="board-thumb"><img alt=""></div><div class="board-meta"><div class="board-title"></div><div class="board-sub"></div></div>';
+        cardFace(card);
 
         const img = card.querySelector("img"), sub = card.querySelector(".board-sub");
         sub.textContent = ext + " · " + bytesText(f.size ?? 0);
 
         if (section.id === "images") {
-          img.style.cssText = "image-rendering: pixelated; object-fit: contain; background: #100F0F;";
+          img.className = "x-pixels";
           img.addEventListener("load", () => {
             sub.textContent = ext + " · " + img.naturalWidth + "×" + img.naturalHeight + " · " + bytesText(f.size ?? 0);
           }, { once: true });
@@ -597,10 +642,11 @@
           const open = () => { location.hash = "#board/instance/" + kind.id + "/" + encodeURIComponent(n); };
           card.addEventListener("click", open);
           card.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
-          card.innerHTML = '<div class="board-thumb"><img alt=""></div><div class="board-meta"><div class="board-title"></div><div class="board-sub"></div></div>'
-            + '<div class="board-actions"><button class="btn" type="button" data-action="network" title="network" aria-label="network">'
-            + '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="7" r="2"/><circle cx="6" cy="17" r="2"/><circle cx="18" cy="12" r="2"/>'
-            + '<path d="M8 7.5l8 3.5M8 16.5l8-3.5"/></svg></button></div>';
+          cardFace(card);
+
+          const actions = el("div", "board-actions");
+          actions.append(networkButton());
+          card.append(actions);
 
           // the card's network button opens the factory network instead of the page
           if (kind.graph || kind.network === false) card.querySelector('[data-action="network"]').remove();

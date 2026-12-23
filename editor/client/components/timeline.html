@@ -1,48 +1,41 @@
 <!-- inercia timeline: one timeline file, its tracks, clips, keys and cues on a ruler in seconds, scrubbed and played in the game -->
 <template data-scv-comp="inercia-timeline">
 <style>
-  :host { display: block; font: var(--fs-a, 12px)/1.45 var(--font-mono, monospace); color: var(--text-base, #AAABAC); --head: 190px; }
-  .box { background: var(--background-sunk); border: 1px solid var(--border); border-radius: var(--corner-high, 8px); width: 980px; outline: none;
-    user-select: none; }
-  .bar, .needs, .foot, .inspect { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 8px; }
-  .bar { border-bottom: 1px solid var(--border); }
+  @import "/editor/components/base.css";
+  :host { --head: 190px; }
+  .box { width: 980px; user-select: none; }
+  .bar, .needs, .foot, .inspect { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 4px 8px; min-height: 32px; }
   .bar b { margin-right: auto; }
-  .needs { border-bottom: 1px solid var(--border); color: var(--text-dim); }
+  .needs { border-bottom: 1px solid var(--pure-line); color: var(--pure-dim); }
   .needs ul { display: contents; list-style: none; }
-  .needs li { display: flex; gap: 4px; align-items: center; color: var(--text-base); }
-  .foot, .inspect { border-top: 1px solid var(--border); }
+  .needs li { display: flex; gap: 4px; align-items: center; color: var(--pure-ink); }
+  .inspect { border-top: 1px solid var(--pure-line); }
   .inspect:empty { display: none; }
-  .note { color: var(--text-dim); }
-  button, select, input { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px);
-    padding: 2px 6px; font: inherit; }
-  button { cursor: pointer; }
   input[type=number] { width: 64px; }
   input.wide { width: 220px; }
-  .row { display: flex; height: 26px; border-bottom: 1px solid var(--border); }
-  .row.ruler { height: 20px; cursor: col-resize; }
+  .row { display: flex; height: 28px; border-bottom: 1px solid var(--pure-line); }
+  .row.ruler { height: 24px; cursor: col-resize; }
   .head { flex: none; width: var(--head); display: flex; align-items: center; gap: 4px; padding: 0 6px; overflow: hidden; white-space: nowrap;
-    border-right: 1px solid var(--border); }
-  .head span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
-  .head.sel { background: var(--background-raised); }
-  .head button { padding: 0 4px; }
+    border-right: 1px solid var(--pure-line); }
+  .head span { flex: 1; overflow: hidden; text-overflow: ellipsis; font-family: var(--pure-font-data); font-size-adjust: var(--pure-font-data-adjust); }
+  .head button { min-height: 20px; padding: 0 4px; }
   .lane { position: relative; flex: 1; overflow: hidden; container-type: inline-size; }
-  .tick { position: absolute; top: 0; bottom: 0; left: calc(var(--t) / var(--view) * 100cqw); padding-left: 3px; font-size: 10px; line-height: 20px;
-    border-left: 1px solid var(--border); color: var(--text-dim); }
-  .end { position: absolute; top: 0; bottom: 0; left: calc(var(--t) / var(--view) * 100cqw); right: 0; background: var(--background-base, #111);
-    opacity: .55; pointer-events: none; }
+  .tick { position: absolute; top: 0; bottom: 0; left: calc(var(--t) / var(--view) * 100cqw); padding-left: 3px; font-size: 10px; line-height: 24px;
+    border-left: 1px solid var(--pure-line); color: var(--pure-dim); font-family: var(--pure-font-data); }
+  .end { position: absolute; top: 0; bottom: 0; left: calc(var(--t) / var(--view) * 100cqw); right: 0; background: var(--pure-surface); pointer-events: none; }
   .clip { position: absolute; top: 3px; bottom: 3px; left: calc(var(--at) / var(--view) * 100cqw); width: max(4px, calc(var(--len) / var(--view) * 100cqw));
-    background: color-mix(in srgb, #986C98 45%, transparent); border: 1px solid #986C98; border-radius: 3px; box-sizing: border-box; cursor: grab; }
-  .clip.sel { border-color: #D8DADE; }
+    background: var(--pure-output-fill); border: 1px solid var(--pure-output); cursor: grab; }
+  .clip.sel { background: var(--pure-input-fill); border-color: var(--pure-input); }
   .grip { position: absolute; top: 0; bottom: 0; right: 0; width: 6px; cursor: e-resize; }
   .key { position: absolute; top: calc(50% - 4px); left: calc(var(--t) / var(--len) * 100% - 4px); width: 7px; height: 7px; transform: rotate(45deg);
-    background: #D8DADE; cursor: ew-resize; }
-  .key.sel { background: #8AB6BB; outline: 1px solid #D8DADE; }
-  .cue { position: absolute; top: 3px; bottom: 3px; left: calc(var(--at) / var(--view) * 100cqw); border-left: 2px solid #8AB6BB; padding-left: 3px;
-    font-size: 10px; white-space: nowrap; cursor: ew-resize; }
-  .cue.sel { border-left-color: #D8DADE; color: #D8DADE; }
-  .playhead { position: absolute; top: 0; bottom: 0; width: 1px; left: calc(var(--t) / var(--view) * 100cqw); background: #D8DADE; pointer-events: none; }
+    background: var(--pure-ink); cursor: ew-resize; }
+  .key.sel { background: var(--pure-input); outline: 1px solid var(--pure-ink); }
+  .cue { position: absolute; top: 3px; bottom: 3px; left: calc(var(--at) / var(--view) * 100cqw); border-left: 2px solid var(--pure-output); padding-left: 3px;
+    font-size: 10px; white-space: nowrap; cursor: ew-resize; background: none; }
+  .cue.sel { border-left-color: var(--pure-input); color: var(--pure-input); background: none; }
+  .playhead { position: absolute; top: 0; bottom: 0; width: 1px; left: calc(var(--t) / var(--view) * 100cqw); background: var(--pure-input); pointer-events: none; }
   .tracks { position: relative; }
-  .empty { padding: 10px 8px; color: var(--text-dim); }
+  .empty { padding: 10px 8px; color: var(--pure-dim); }
 </style>
 <div class="box" tabindex="0">
   <div class="bar">

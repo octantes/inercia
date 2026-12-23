@@ -1,24 +1,19 @@
 <!-- inercia asset: one asset of the project, seen, its provenance kept, what uses it -->
 <template data-scv-comp="inercia-asset">
 <style>
-  :host { display: block; font: var(--fs-a, 12px)/1.45 var(--font-mono, monospace); color: var(--text-base, #AAABAC); }
-  .box { background: var(--background-sunk); border: 1px solid var(--border); border-radius: var(--corner-high, 8px); overflow: hidden; width: 520px; }
-  .bar { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--border); }
-  .bar span { flex: 1; color: var(--text-dim); text-align: right; }
-  .view { display: grid; place-items: center; min-height: 120px; max-height: 420px; background: #100F0F; overflow: auto; padding: 12px; }
+  @import "/editor/components/base.css";
+  .box { width: 520px; }
+  .bar span { flex: 1; color: var(--pure-dim); text-align: right; }
+  .view { display: grid; place-items: center; min-height: 120px; max-height: 420px; overflow: auto; padding: 12px; border-bottom: 1px solid var(--pure-line); }
   .view img { image-rendering: pixelated; }
   .view audio { width: 100%; }
   .body { padding: 8px; display: grid; grid-template-columns: 90px 1fr; gap: 6px 8px; align-items: center; }
-  .body > b { font-weight: normal; color: var(--text-dim); }
-  input, select, textarea { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px);
-    padding: 2px 6px; font: inherit; box-sizing: border-box; width: 100%; }
-  textarea { min-height: 54px; resize: vertical; }
-  [hidden] { display: none !important; }
-  h5 { grid-column: 1 / -1; margin: 6px 0 0; font-weight: normal; color: var(--text-dim); letter-spacing: .08em; }
+  .body > b { font-weight: normal; color: var(--pure-dim); }
+  input, select, textarea { width: 100%; }
+  textarea { min-height: 54px; }
+  h5 { grid-column: 1 / -1; }
   ul { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; }
-  .foot { display: flex; gap: 8px; padding: 6px 8px; border-top: 1px solid var(--border); justify-content: flex-end; }
-  button { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 2px 8px;
-    font: inherit; cursor: pointer; }
+  .foot { justify-content: flex-end; }
 </style>
 <div class="box">
   <div class="bar"><b data-x-title>asset</b><span data-x-note>loading</span></div>

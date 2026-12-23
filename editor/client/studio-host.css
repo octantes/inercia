@@ -1,2 +1,13 @@
+@import url("/editor/roles.css");
+
 /* the editor's studio-host: project names shorten instead of pushing the count out */
 .rail .rail-host .project .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* a card's name being renamed: the title's own line, marked by a hairline in the input colour */
+.x-rename { background: none; border: 0; border-bottom: 1px solid var(--pure-input); padding: 0; font: inherit; color: inherit; width: 100%; outline: none; }
+
+/* files dragged over an import card */
+.x-drop { outline: 1px dashed var(--pure-input); }
+
+/* an image asset's thumbnail: its pixels kept sharp, on the ground */
+.x-pixels { image-rendering: pixelated; object-fit: contain; background: var(--pure-ground); }

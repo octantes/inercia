@@ -1,15 +1,10 @@
 <!-- inercia play: the game running from the project, reloaded when the project changes -->
 <template data-scv-comp="inercia-play">
 <style>
-  :host { display: block; font: var(--fs-a, 12px)/1.45 var(--font-mono, monospace); color: var(--text-base, #AAABAC); }
-  .box { background: #100F0F; border: 1px solid var(--border); border-radius: var(--corner-high, 8px); overflow: hidden; width: 640px; }
-  .bar { display: flex; gap: 6px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--border); background: var(--background-sunk); }
-  .bar span { flex: 1; color: var(--text-dim); }
-  select { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); font: inherit;
-    padding: 2px 4px; }
-  button { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 3px 8px;
-    font: inherit; cursor: pointer; }
-  .stage { height: 360px; display: grid; place-items: center; color: var(--text-faint); }
+  @import "/editor/components/base.css";
+  .box { width: 640px; }
+  .bar span { flex: 1; color: var(--pure-dim); }
+  .stage { height: 360px; display: grid; place-items: center; color: var(--pure-dim); }
   iframe { border: 0; width: 100%; height: 100%; display: block; }
 </style>
 <div class="box">

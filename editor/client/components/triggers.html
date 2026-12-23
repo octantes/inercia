@@ -1,22 +1,16 @@
 <!-- inercia triggers: volumes on the floor plan that fire events when something enters, stays or leaves -->
 <template data-scv-comp="inercia-triggers">
 <style>
-  :host { display: block; font: var(--fs-a, 12px)/1.45 var(--font-mono, monospace); color: var(--text-base, #AAABAC); }
-  .box { background: var(--background-sunk); border: 1px solid var(--border); border-radius: var(--corner-high, 8px); overflow: hidden; width: 640px; }
-  .bar { display: flex; gap: 6px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  @import "/editor/components/base.css";
+  .box { width: 640px; }
   .body { display: flex; }
-  canvas { display: block; width: 460px; height: 360px; background: #100F0F; cursor: crosshair; touch-action: none; outline: none; }
-  .inspector { width: 180px; padding: 8px; display: flex; flex-direction: column; gap: 6px; border-left: 1px solid var(--border); }
+  canvas { display: block; width: 460px; height: 360px; background: var(--pure-ground); cursor: crosshair; touch-action: none; }
+  .inspector { width: 180px; padding: 8px; display: flex; flex-direction: column; gap: 6px; border-left: 1px solid var(--pure-line); }
   .inspector label { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-  .inspector input, .inspector select, .bar input { width: 92px; box-sizing: border-box; background: var(--background-raised); color: inherit;
-    border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 2px 5px; font: inherit; }
+  .inspector input, .inspector select { width: 92px; }
+  .inspector input[type=checkbox] { width: 16px; }
   .bar input { width: 200px; }
-  .inspector input[type=checkbox] { width: auto; }
-  .inspector input[type=color] { padding: 0; height: 22px; }
-  button { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 3px 8px;
-    font: inherit; cursor: pointer; }
-  .dim { color: var(--text-dim); }
-  .foot { padding: 6px 8px; border-top: 1px solid var(--border); color: var(--text-dim); }
+  .foot { color: var(--pure-dim); }
 </style>
 <div class="box">
   <div class="bar"><b>triggers</b><input type="text" data-scv-slot="file" value="levels/main.triggers.json" title="file in the project"></div>

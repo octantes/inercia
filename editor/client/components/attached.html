@@ -1,18 +1,14 @@
 <!-- inercia attached: the behaviours one character or level runs, opened, attached, detached and made from here -->
 <template data-scv-comp="inercia-attached">
 <style>
-  :host { display: block; font: var(--fs-a, 12px)/1.45 var(--font-mono, monospace); color: var(--text-base, #AAABAC); }
-  .box { background: var(--background-sunk); border: 1px solid var(--border); border-radius: var(--corner-high, 8px); overflow: hidden; width: 300px; }
-  .bar { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--border); }
-  .bar span { flex: 1; color: var(--text-dim); }
+  @import "/editor/components/base.css";
+  .box { width: 300px; }
+  .bar span { flex: 1; color: var(--pure-dim); }
   ul { list-style: none; margin: 0; padding: 4px 0; }
-  li { display: flex; align-items: center; gap: 6px; padding: 3px 8px; }
-  li:hover { background: var(--background-raised); }
+  li { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 8px; }
+  li:hover { background: var(--pure-hover); }
   li b { flex: 1; font-weight: normal; cursor: pointer; }
-  li[data-x-missing] b { color: var(--output); }
-  button, select { background: var(--background-raised); color: inherit; border: 1px solid var(--border); border-radius: var(--corner-low, 5px); padding: 2px 6px;
-    font: inherit; cursor: pointer; }
-  .foot { display: flex; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--border); }
+  li[data-x-missing] b { color: var(--pure-bad); }
   .foot select { flex: 1; min-width: 0; }
 </style>
 <div class="box">

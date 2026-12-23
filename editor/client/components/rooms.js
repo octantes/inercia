@@ -19,8 +19,12 @@
 // every write emits { path, rooms } out of the component
 
 import { session } from "editor/session.js";
+import { tones } from "editor/plan.js";
 
 const GRID = 0.25;
+
+// the plan direction each arrow key moves a room: x right, z down
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const HIT = 8;
 const DOOR = 1;
 
@@ -162,23 +166,19 @@ export function mount({ root, host, emit, signal }) {
 
   // draw the plan
   const paint = () => {
-    const css = getComputedStyle(host);
-    const ink = css.getPropertyValue("--text-base").trim() || "#AAABAC";
-    const accent = css.getPropertyValue("--input").trim() || "#8AB6BB";
-    const danger = css.getPropertyValue("--danger").trim() || "#985954";
-    const out = css.getPropertyValue("--output").trim() || "#986C98";
+    const tone = tones(host), { ink, input: accent, bad: danger, output: out } = tone;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     // grid: metres faint, every 5 m stronger
     const [x0, z0] = toPlan({ clientX: canvas.getBoundingClientRect().left, clientY: canvas.getBoundingClientRect().top });
 
     for (let m = Math.floor(x0); m <= x0 + canvas.width / view.scale; m++) {
-      ctx.fillStyle = m % 5 ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.09)";
+      ctx.fillStyle = m % 5 ? tone.alpha(tone.line, 0.2) : tone.alpha(tone.line, 0.6);
       ctx.fillRect(Math.round(toPx([m, 0])[0]), 0, 1, canvas.height);
     }
 
     for (let m = Math.floor(z0); m <= z0 + canvas.height / view.scale; m++) {
-      ctx.fillStyle = m % 5 ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.09)";
+      ctx.fillStyle = m % 5 ? tone.alpha(tone.line, 0.2) : tone.alpha(tone.line, 0.6);
       ctx.fillRect(0, Math.round(toPx([0, m])[1]), canvas.width, 1);
     }
 
@@ -189,7 +189,7 @@ export function mount({ root, host, emit, signal }) {
       ctx.beginPath();
       pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
       ctx.closePath();
-      ctx.fillStyle = bad ? "rgba(152,89,84,0.18)" : room.ceiling ? "rgba(170,171,172,0.10)" : "rgba(138,182,187,0.07)";
+      ctx.fillStyle = bad ? tone.alpha(danger, 0.18) : room.ceiling ? tone.alpha(ink, 0.1) : tone.alpha(accent, 0.07);
       ctx.fill();
       ctx.lineWidth = sel ? 3 : 2;
       ctx.strokeStyle = bad ? danger : sel ? accent : ink;
@@ -209,8 +209,8 @@ export function mount({ root, host, emit, signal }) {
 
       const c = room.points.reduce((s, p) => [s[0] + p[0] / room.points.length, s[1] + p[1] / room.points.length], [0, 0]);
 
-      ctx.fillStyle = bad ? danger : "rgba(170,171,172,0.6)";
-      ctx.font = "11px " + (css.getPropertyValue("--font-mono").trim() || "monospace");
+      ctx.fillStyle = bad ? danger : tone.alpha(ink, 0.6);
+      ctx.font = tone.font;
       ctx.textAlign = "center";
       ctx.fillText(room.zone || room.id, ...toPx(c));
     });
@@ -218,7 +218,7 @@ export function mount({ root, host, emit, signal }) {
     if (hover?.kind === "edge" && tool === "select") {
       const r = level.rooms[hover.room], a = r.points[hover.index], b = r.points[(hover.index + 1) % r.points.length];
       ctx.beginPath(); ctx.moveTo(...toPx(a)); ctx.lineTo(...toPx(b));
-      ctx.lineWidth = 4; ctx.strokeStyle = "rgba(138,182,187,0.5)"; ctx.stroke();
+      ctx.lineWidth = 4; ctx.strokeStyle = tone.alpha(accent, 0.5); ctx.stroke();
     }
 
     if (draft) {
@@ -423,6 +423,15 @@ export function mount({ root, host, emit, signal }) {
       closeDraft();
     } else if ((e.key === "Delete" || e.key === "Backspace") && selected >= 0 && !draft) {
       $("delete").click();
+    } else if ((e.key === "[" || e.key === "]") && level.rooms.length && !draft) {
+      selected = (selected + (e.key === "]" ? 1 : level.rooms.length)) % level.rooms.length;
+      paint();
+    } else if (ARROWS[e.key] && level.rooms[selected] && !draft) {
+      // the keyboard's drag: the whole room a grid step, a metre with shift
+      e.preventDefault();
+      const next = draftOf(), [dx, dz] = ARROWS[e.key], step = e.shiftKey ? 1 : GRID;
+      next.rooms[selected].points = next.rooms[selected].points.map(([x, z]) => [snap(x + dx * step), snap(z + dz * step)]);
+      commit(next);
     } else if (e.key === "d") setTool("draw");
     else if (e.key === "s" || e.key === "v") setTool("select");
   }, { signal });

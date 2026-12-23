@@ -47,6 +47,7 @@ const TYPES = {
 
 // what the editor adds to a board's head: the import map, then the boot module
 export const HEAD = [
+  `<link rel="stylesheet" href="/editor/roles.css" data-x-editor>`,
   `<script type="importmap" data-x-editor>{ "imports": { "inercia": "/inercia/index.js", "inercia/": "/inercia/", "editor/": "/editor/" } }</script>`,
   `<script type="module" src="/editor/boot.js" data-x-editor></script>`,
 ].join("\n");

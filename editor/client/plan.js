@@ -3,14 +3,29 @@
 
 // CONTRACT: createPlan(canvas, host) -> { view, toPlan(e), toPx(p), pxDist(a, b), frame(points), zoomAt(e), panBy(dx, dy),
 //   clear(), grid(), rooms(list, { faint? }), colors() }; snap(v, step?) -> number; hex(color) -> "#rrggbb";
-//   rgb(hex) -> [r, g, b] in 0..1
+//   rgb(hex) -> [r, g, b] in 0..1; tones(host) -> { ink, dim, line, ground, input, output, good, bad, font, alpha }
 
 // INVARIANTS
 // pointer mapping goes through the canvas's on-screen rect, so it stays right at any board zoom or item scale
 // the view never scales below 4 or above 160 pixels per metre
-// colours come from the patchbay theme variables, with the brand values as fallbacks
+// colours come from the editor's role tokens (editor/roles.css), read at draw time, with system colours as fallbacks
 
 export const GRID = 0.25;
+
+// the role colours a canvas draws with, read from the host's tokens at draw time, and a colour at an alpha -> tones
+export function tones(host) {
+  const css = getComputedStyle(host);
+
+  // one role with a system colour behind it
+  const v = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+
+  // a #rrggbb colour at an alpha; anything else is given back whole
+  const alpha = (colour, a) => (/^#[0-9a-f]{6}$/i.test(colour) ? colour + Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, "0") : colour);
+
+  return { ink: v("--pure-ink", "CanvasText"), dim: v("--pure-dim", "GrayText"), line: v("--pure-line", "GrayText"), ground: v("--pure-ground", "Canvas"),
+    input: v("--pure-input", "Highlight"), output: v("--pure-output", "Mark"), good: v("--pure-good", "CanvasText"), bad: v("--pure-bad", "Mark"),
+    font: "11px " + v("--pure-font-data", "monospace"), alpha };
+}
 
 // snap a coordinate to the grid -> number
 export const snap = (v, step = GRID) => Math.round(v / step) * step;
@@ -69,30 +84,24 @@ export function createPlan(canvas, host) {
   // pan by screen pixels
   const panBy = (dx, dy) => { view.x -= dx / view.scale; view.z -= dy / view.scale; };
 
-  // the theme colours
-  const colors = () => {
-    const css = getComputedStyle(host);
-
-    // one theme variable with a fallback
-    const v = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
-    return { ink: v("--text-base", "#AAABAC"), dim: v("--text-dim", "#888888"), input: v("--input", "#8AB6BB"), output: v("--output", "#986C98"),
-      danger: v("--danger", "#985954"), success: v("--success", "#6FAC67"), font: "11px " + v("--font-mono", "monospace") };
-  };
+  // the role colours
+  const colors = () => tones(host);
 
   // wipe the canvas
   const clear = () => ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   // metre lines, every fifth stronger
   const grid = () => {
+    const c = colors();
     const x0 = view.x - canvas.width / 2 / view.scale, z0 = view.z - canvas.height / 2 / view.scale;
 
     for (let m = Math.floor(x0); m <= x0 + canvas.width / view.scale; m++) {
-      ctx.fillStyle = m % 5 ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.09)";
+      ctx.fillStyle = m % 5 ? c.alpha(c.line, 0.2) : c.alpha(c.line, 0.6);
       ctx.fillRect(Math.round(toPx([m, 0])[0]), 0, 1, canvas.height);
     }
 
     for (let m = Math.floor(z0); m <= z0 + canvas.height / view.scale; m++) {
-      ctx.fillStyle = m % 5 ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.09)";
+      ctx.fillStyle = m % 5 ? c.alpha(c.line, 0.2) : c.alpha(c.line, 0.6);
       ctx.fillRect(0, Math.round(toPx([0, m])[1]), canvas.width, 1);
     }
   };
@@ -107,10 +116,10 @@ export function createPlan(canvas, host) {
       ctx.beginPath();
       pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
       ctx.closePath();
-      ctx.fillStyle = room.ceiling === false ? "rgba(138,182,187,0.05)" : "rgba(170,171,172,0.07)";
+      ctx.fillStyle = room.ceiling === false ? c.alpha(c.input, 0.06) : c.alpha(c.ink, 0.07);
       ctx.fill();
       ctx.lineWidth = faint ? 1.5 : 2;
-      ctx.strokeStyle = faint ? "rgba(170,171,172,0.45)" : c.ink;
+      ctx.strokeStyle = faint ? c.alpha(c.ink, 0.45) : c.ink;
       ctx.stroke();
     }
   };
