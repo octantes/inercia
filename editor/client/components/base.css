@@ -9,7 +9,8 @@
 
   /* the tool's own frame: the ground, one hairline edge, square */
   .box, .win { background: var(--pure-ground); border: 1px solid var(--pure-line); border-radius: 0; }
-  .bar, .foot { display: flex; gap: 6px; align-items: center; padding: 4px 8px; min-height: 32px; }
+  /* a bar is one height whether or not it holds a control: a hairline and 32px, a 24px control 4px from either edge */
+  .bar, .foot { display: flex; gap: 6px; align-items: center; padding: 4px 8px; min-height: 33px; }
   .bar { border-bottom: 1px solid var(--pure-line); }
   .foot { border-top: 1px solid var(--pure-line); }
 
@@ -27,11 +28,17 @@
   button:hover:not(:disabled), select:hover { background: var(--pure-hover); }
   button:disabled { color: var(--pure-dim); cursor: default; }
   button[aria-pressed="true"] { background: var(--pure-output-fill); border-color: var(--pure-output); color: var(--pure-output-on); }
+  /* a field's text can't be trimmed to its band, so its padding carries it the pixel it sits high (measured, both modes) */
+  input:not([type="checkbox"], [type="range"], [type="color"]) { padding-top: 3px; padding-bottom: 1px; }
   textarea { resize: vertical; }
   input[type="checkbox"] { min-height: 0; width: 16px; height: 16px; padding: 0; accent-color: var(--pure-input); }
   input[type="range"] { padding: 0; background: none; border: 0; accent-color: var(--pure-input); }
   input[type="color"] { padding: 0 2px; cursor: pointer; }
   label:has(> input[type="checkbox"]) { display: inline-flex; gap: 6px; align-items: center; min-height: 24px; cursor: pointer; }
+
+  /* optical centring: a line of text in a row is trimmed to its lowercase band, so centring it centres what the eye reads */
+  :is(.bar, .foot, .needs, .row, .head, li, label) > :is(b, span, small, output, i, em, strong), button { text-box: trim-both ex alphabetic; }
+  :is(.bar, .foot, .needs) label { display: inline-flex; align-items: center; gap: 6px; }
 
   /* where the keyboard is: one ring in the input colour */
   :focus-visible { outline: 2px solid var(--pure-focus); outline-offset: 1px; }

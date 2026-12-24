@@ -165,7 +165,7 @@ export function mount({ root, host, emit, signal }) {
     const field = (label, value, set, props = {}) => {
       const input = el("input", { value, ...props });
       input.addEventListener("change", () => { set(input.value); paint(); write(); });
-      return el("label", {}, label + " ", input);
+      return el("label", {}, el("span", { textContent: label }), input);
     };
 
     // a field's number, 0 when it does not read
@@ -212,7 +212,7 @@ export function mount({ root, host, emit, signal }) {
       field("t", key.t, (v) => { key.t = Math.min(clip.length, snapTime(num(v), true)); clip.keys.sort((a, b) => a.t - b.t); sel.ki = clip.keys.indexOf(key); },
       { type: "number", step: 0.1 }),
       field("value", textOf(key.value), (v) => { key.value = valueOf(v); }, { className: "wide", title: "a number, an array of numbers, or any json" }),
-      el("label", {}, "ease ", ease));
+      el("label", {}, el("span", { textContent: "ease" }), ease));
   };
 
   // everything, from the data

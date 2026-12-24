@@ -7,6 +7,7 @@
   .body { padding: 8px; display: flex; flex-direction: column; gap: 8px; }
   label { display: flex; flex-direction: column; gap: 2px; }
   label > b { font-weight: normal; }
+  label > :is(b, small) { text-box: normal; } /* a name over its field keeps its line */
   input, select { width: 100%; }
   input[type=checkbox] { width: 16px; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }

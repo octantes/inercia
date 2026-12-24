@@ -14,16 +14,16 @@
 <div class="box">
   <div class="head"><b>world</b><span data-x-note class="dim"></span></div>
   <h4>sun</h4>
-  <label>azimuth <input type="range" min="0" max="360" step="5" data-x-k="sun.azimuth"><output></output></label>
-  <label>elevation <input type="range" min="2" max="90" step="1" data-x-k="sun.elevation"><output></output></label>
-  <label>intensity <input type="range" min="0" max="3" step="0.05" data-x-k="sun.intensity"><output></output></label>
-  <label class="pair">colour <input type="color" data-x-k="sun.color"></label>
-  <label class="pair">shadows <input type="checkbox" data-x-k="sun.shadows"></label>
+  <label><span>azimuth</span><input type="range" min="0" max="360" step="5" data-x-k="sun.azimuth"><output></output></label>
+  <label><span>elevation</span><input type="range" min="2" max="90" step="1" data-x-k="sun.elevation"><output></output></label>
+  <label><span>intensity</span><input type="range" min="0" max="3" step="0.05" data-x-k="sun.intensity"><output></output></label>
+  <label class="pair"><span>colour</span><input type="color" data-x-k="sun.color"></label>
+  <label class="pair"><span>shadows</span><input type="checkbox" data-x-k="sun.shadows"></label>
   <h4>ambient</h4>
-  <label>intensity <input type="range" min="0" max="2" step="0.05" data-x-k="ambient.intensity"><output></output></label>
-  <label class="pair">colour <input type="color" data-x-k="ambient.color"></label>
+  <label><span>intensity</span><input type="range" min="0" max="2" step="0.05" data-x-k="ambient.intensity"><output></output></label>
+  <label class="pair"><span>colour</span><input type="color" data-x-k="ambient.color"></label>
   <h4>background</h4>
-  <label class="pair">colour <input type="color" data-x-k="background"></label>
+  <label class="pair"><span>colour</span><input type="color" data-x-k="background"></label>
 </div>
 <script>
 import('editor/components/world.js').then((m) => m.mount({ root, host, emit, signal }), (e) => console.warn('[inercia] world', e));

@@ -275,7 +275,12 @@ export function mount({ root, host, emit, signal }, kindName) {
     const rows = [];
 
     // one labelled control
-    const row = (label, input) => { const l = document.createElement("label"); l.append(label, input); rows.push(l); return input; };
+    const row = (label, input) => {
+      const l = document.createElement("label");
+      l.append(Object.assign(document.createElement("span"), { textContent: label }), input);
+      rows.push(l);
+      return input;
+    };
     const id = row("id", Object.assign(document.createElement("input"), { type: "text", value: e.id }));
     id.addEventListener("change", () => {
       const v = id.value.trim();

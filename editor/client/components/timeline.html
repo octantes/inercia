@@ -4,7 +4,7 @@
   @import "/editor/components/base.css";
   :host { --head: 190px; }
   .box { width: 980px; user-select: none; }
-  .bar, .needs, .foot, .inspect { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 4px 8px; min-height: 32px; }
+  .bar, .needs, .foot, .inspect { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 4px 8px; min-height: 33px; }
   .bar b { margin-right: auto; }
   .needs { border-bottom: 1px solid var(--pure-line); color: var(--pure-dim); }
   .needs ul { display: contents; list-style: none; }
@@ -40,8 +40,8 @@
 <div class="box" tabindex="0">
   <div class="bar">
     <b data-x-title>timeline</b>
-    <label title="how long it plays, in seconds">length <input type="number" min="0.1" step="0.1" data-x-length> s</label>
-    <label title="whether it starts again at its end"><input type="checkbox" data-x-loop> loop</label>
+    <label title="how long it plays, in seconds"><span>length</span><input type="number" min="0.1" step="0.1" data-x-length><span>s</span></label>
+    <label title="whether it starts again at its end"><input type="checkbox" data-x-loop><span>loop</span></label>
     <button data-x-play title="make its needs true in the running game, then play it there">play in game</button>
     <button data-x-stop title="stop it in the running game">stop</button>
     <span class="note" data-x-note></span>
